@@ -1,0 +1,5 @@
+[
+  {"sku": "BRG-6205", "name": "Подшипник 6205-2RS", "category": "Подшипники", "stock": 80, "base_price": 14.20},
+  {"sku": "SEN-PT100", "name": "Термодатчик PT100", "category": "Электрика", "stock": 8, "base_price": 54.00},
+  {"sku": "DRL-D8", "name": "Сверло спиральное D8 P6M5", "category": "Режущий инструмент", "stock": 50, "base_price": 6.40}
+]

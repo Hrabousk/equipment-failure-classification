@@ -1,0 +1,103 @@
+name: pdm-ml
+services:
+  db:
+    image: timescale/timescaledb:latest-pg16
+    container_name: pdm_ml_db
+    environment:
+      POSTGRES_DB: pdm
+      POSTGRES_USER: pdm
+      POSTGRES_PASSWORD: pdm
+    ports:
+      - "127.0.0.1:5434:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pdm -d pdm"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks: [pdm_net]
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:11.3.0
+    container_name: pdm_ml_grafana
+    environment:
+      GF_DASHBOARDS_MIN_REFRESH_INTERVAL: 1s
+      GF_SECURITY_ALLOW_EMBEDDING: "true"
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_USERS_DEFAULT_THEME: dark
+    ports:
+      - "127.0.0.1:3001:3000"
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [pdm_net]
+    restart: unless-stopped
+
+  mail:
+    image: axllent/mailpit:v1.21.8
+    ports:
+      - "127.0.0.1:8026:8025"
+    networks: [pdm_net]
+    restart: unless-stopped
+
+  backend:
+    build: ./backend
+    volumes:
+      - simulator_control:/run/pdm-control
+    container_name: pdm_ml_backend
+    environment:
+      DATABASE_URL: postgresql://pdm:pdm@db:5432/pdm
+      SMTP_HOST: ${SMTP_HOST:-mail}
+      BREVO_API_KEY: ${BREVO_API_KEY:-}
+      SMTP_PORT: "${SMTP_PORT:-1025}"
+      SMTP_SECURITY: ${SMTP_SECURITY:-plain}
+      SMTP_FROM: ${SMTP_FROM:-pdm@example.test}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      DEMO_MODE: "true"
+      SIMULATED_EQUIPMENT_IDS: "1,2,3"
+      SIMULATOR_KEY_FILE: /run/pdm-control/key
+    ports:
+      - "127.0.0.1:8001:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    networks: [pdm_net]
+    restart: unless-stopped
+
+  emulator:
+    image: python:3.13-slim
+    container_name: pdm_ml_emulator
+    working_dir: /app
+    command: ["python", "-u", "telemetry_sender.py"]
+    environment:
+      EQUIPMENT_IDS: "1,2,3"
+      SIMULATOR_KEY_FILE: /run/pdm-control/key
+    volumes:
+      - ./emulator:/app:ro
+      - simulator_control:/run/pdm-control:ro
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks: [pdm_net]
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  simulator_control:
+
+networks:
+  pdm_net:

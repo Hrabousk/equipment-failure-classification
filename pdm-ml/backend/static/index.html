@@ -1,0 +1,860 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>АИС ТОиР — диагностика оборудования</title>
+<style>
+:root{--bg:#0f1418;--panel:#161d23;--panel2:#1c252c;--line:#2a353e;--text:#dfe6ea;--mute:#8a99a5;
+--acc:#f2a33a;--ok:#3fb27f;--warn:#e5c14b;--bad:#e5534b;--info:#4ea1d3;font-size:14px}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:"Segoe UI",Roboto,"PingFang SC","Microsoft YaHei",sans-serif}
+button,input,select{font:inherit;color:inherit}
+button{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:6px 12px;cursor:pointer}
+button:hover{border-color:var(--acc)}
+#simulator-panel button:disabled{background:#39434a;color:#939da4;border-color:#48535b;cursor:not-allowed;opacity:1}
+button.pri{background:var(--acc);color:#1a1205;border-color:var(--acc);font-weight:600}
+button.ok{border-color:var(--ok);color:var(--ok)}button.bad{border-color:var(--bad);color:var(--bad)}
+button.sm{padding:3px 8px;font-size:12px}
+input,select{background:#0b1013;border:1px solid var(--line);border-radius:4px;padding:6px 8px}
+input:focus,select:focus{outline:1px solid var(--acc)}
+header{display:flex;align-items:center;gap:16px;padding:10px 20px;background:var(--panel);border-bottom:2px solid var(--acc)}
+header .logo{font-weight:700;letter-spacing:.5px}header .logo span{color:var(--acc)}
+header .sp{flex:1}header .who{color:var(--mute)}
+nav{display:flex;gap:2px;padding:0 20px;background:var(--panel);border-bottom:1px solid var(--line)}
+nav button{border:0;border-bottom:2px solid transparent;border-radius:0;background:none;padding:10px 14px;color:var(--mute)}
+nav button.on{color:var(--text);border-bottom-color:var(--acc)}
+main{padding:20px;max-width:1400px;margin:0 auto}
+section{display:none}section.on{display:block}
+h2{font-size:16px;margin:0 0 12px;text-transform:uppercase;letter-spacing:1px;color:var(--mute);font-weight:600}
+h3{font-size:14px;margin:18px 0 8px}
+.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:14px;border-left:4px solid var(--ok)}
+.card.alarm{border-left-color:var(--bad)}.card.maintenance{border-left-color:var(--warn)}
+.card.warning{border-left-color:var(--warn)}.s-warning{color:var(--warn);border-color:var(--warn)}.s-critical{color:var(--bad);border-color:var(--bad)}
+.card .t{font-weight:600;margin-bottom:2px}.card .d{color:var(--mute);font-size:12px;margin-bottom:10px}
+.kv{display:grid;grid-template-columns:1fr auto;gap:3px 10px;font-size:13px}.kv b{font-variant-numeric:tabular-nums}
+.risk{height:6px;background:#0b1013;border-radius:3px;margin-top:10px;overflow:hidden}.risk i{display:block;height:100%}
+.tag{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;border:1px solid}
+.s-ok,.s-done,.s-closed{color:var(--ok);border-color:var(--ok)}.s-alarm,.s-new.inc,.s-cancelled,.s-rejected{color:var(--bad);border-color:var(--bad)}
+.s-maintenance,.s-confirmed,.s-in_progress{color:var(--warn);border-color:var(--warn)}.s-new{color:var(--info);border-color:var(--info)}
+table{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--line)}
+th,td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+th{font-size:12px;color:var(--mute);font-weight:600;background:var(--panel2)}
+td.n{text-align:right;font-variant-numeric:tabular-nums}
+.cols{display:grid;grid-template-columns:3fr 2fr;gap:16px}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:14px}
+.tot{display:grid;grid-template-columns:1fr auto;gap:4px;margin:10px 0}.tot .big{font-size:18px;font-weight:700;color:var(--acc)}
+iframe{width:100%;height:560px;border:1px solid var(--line);border-radius:6px;background:var(--panel);margin-top:16px}
+.mute{color:var(--mute)}.err{color:var(--bad);min-height:18px}
+#login{display:flex;align-items:center;justify-content:center;height:100vh}
+#login form{background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--acc);padding:28px;width:340px;display:grid;gap:10px}
+#toast{position:fixed;right:20px;bottom:20px;background:var(--panel2);border:1px solid var(--acc);padding:10px 16px;border-radius:6px;display:none;max-width:420px}
+.hide{display:none!important}
+@media(max-width:900px){.cols{grid-template-columns:1fr}}
+#adm .cols{grid-template-columns:minmax(0,3fr) minmax(0,2fr)}
+#adm .cols>div{min-width:0}
+#adm table{table-layout:fixed}
+#adm th,#adm td{overflow-wrap:anywhere}
+#adm input,#adm select,#adm button{max-width:100%}
+#adm .bar>input{min-width:0}
+#adm td button{margin:2px 0;white-space:normal}
+#adm .admin-actions{white-space:normal}
+#adm table:has(#utb) th:first-child,#adm table:has(#aetb) th:first-child{width:7%}
+#adm table:has(#utb) th:last-child{width:24%}
+#adm table:has(#aetb) th:last-child{width:27%}
+#adm table:has(#rtb) th:first-child{width:17%}
+#adm table:has(#rtb) th:nth-child(3){width:29%}
+#adm #atb td:first-child{white-space:normal!important}
+@media(max-width:1100px){#adm .cols{grid-template-columns:minmax(0,1fr)}}
+/* Presentation page: styles are scoped so the working interface keeps its layout. */
+#landing{--lp-ink:#f4f3ed;--lp-muted:#9fa9ad;--lp-orange:#ffad50;background:#101719;color:var(--lp-ink);overflow:hidden}
+#landing a{color:inherit;text-decoration:none}
+#landing a:focus-visible,#landing select:focus-visible{outline:2px solid var(--lp-orange);outline-offset:6px}
+.lp-wrap{max-width:1280px;margin:auto;padding:0 48px}
+.lp-header{display:flex;align-items:center;justify-content:space-between;gap:24px;padding-top:28px;padding-bottom:28px;border-bottom:1px solid #ffffff12}
+.lp-brand{display:flex;align-items:center;gap:12px;font-size:26px;font-weight:750;letter-spacing:-1px}
+.lp-mark{display:grid;place-items:center;width:34px;height:34px;border:1px solid #ffad5070;border-radius:8px;color:var(--lp-orange)}
+.lp-brand small{border-left:1px solid #ffffff24;padding-left:14px;margin-left:4px;color:var(--lp-muted);font-size:11px;font-weight:400;line-height:1.5;letter-spacing:0;max-width:155px}
+.lp-language{display:flex;align-items:center}
+#landing .langsel{background:transparent;border:0;color:var(--lp-muted);padding:4px;font-size:12px}
+.lp-hero{position:relative;display:grid;grid-template-columns:1.05fr 1fr;align-items:center;gap:22px;padding-top:80px;padding-bottom:72px}
+.lp-eyebrow{display:flex;align-items:center;gap:9px;font-size:10px;font-weight:600;letter-spacing:2px;text-transform:uppercase;color:var(--lp-orange);margin-bottom:26px}
+.lp-eyebrow::before{content:"";width:23px;height:1px;background:currentColor}
+#landing h1{font-size:clamp(38px,4.6vw,64px);font-weight:550;line-height:1.09;letter-spacing:-2.7px;margin:0 0 25px;max-width:640px}
+#landing h1 span{color:var(--lp-orange)}
+.lp-copy{font-size:15px;line-height:1.85;color:var(--lp-muted);max-width:440px;margin:0 0 30px}
+.lp-actions{display:flex;align-items:center;gap:24px;flex-wrap:wrap}
+#landing .lp-primary{display:inline-flex;align-items:center;justify-content:space-between;gap:36px;min-width:250px;min-height:58px;background:var(--lp-orange);color:#171a18;padding:18px 26px;border-radius:5px;font-size:15px;font-weight:650;transition:background .2s,transform .2s}
+#landing .lp-primary:hover{background:#ffc078;transform:translateY(-2px)}
+.lp-dot{width:5px;height:5px;border-radius:50%;background:#89ba9e;display:inline-block;flex-shrink:0}
+.lp-art{position:relative;min-width:0;background:radial-gradient(ellipse at 50% 50%,#28403a65,transparent 68%)}
+.lp-art svg{display:block;width:100%;height:auto;overflow:visible}
+.lp-art-label{display:flex;align-items:center;justify-content:flex-end;color:#80918e;font:10px Consolas,monospace;letter-spacing:1px;padding:0 18px}
+.lp-art-note{display:flex;align-items:center;gap:6px;color:#aab8b1;letter-spacing:0}
+.lp-features{padding-top:40px;padding-bottom:72px;scroll-margin-top:24px}
+.lp-section-label{font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--lp-orange);margin-bottom:15px}
+#landing h2{color:var(--lp-ink);font-size:30px;font-weight:500;line-height:1.25;letter-spacing:-.8px;text-transform:none;margin:0}
+.lp-feature-head{display:flex;justify-content:space-between;align-items:end;gap:30px;margin-bottom:32px}
+.lp-feature-head p{max-width:310px;font-size:13px;line-height:1.7;color:var(--lp-muted);margin:0}
+.lp-feature-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.lp-feature{padding:27px;border:1px solid #ffffff16;border-radius:8px;background:linear-gradient(140deg,#ffffff04,transparent);transition:border-color .2s}
+.lp-feature:hover{border-color:#ffad5060}
+.lp-feature-top{display:flex;align-items:center;justify-content:space-between;color:var(--lp-orange);margin-bottom:30px}
+.lp-feature-top svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.3}
+#landing h3{font-size:17px;font-weight:500;margin:0 0 12px;letter-spacing:-.2px}
+.lp-feature p{color:var(--lp-muted);font-size:12px;line-height:1.85;margin:0}
+.lp-footer{border-top:1px solid #ffffff16;padding-top:24px;padding-bottom:28px;display:flex;justify-content:space-between;gap:20px;color:#7f918a;font-size:11px}
+.lp-footer strong{color:#c3cdc7;font-weight:500}
+#login>.public-back{position:absolute;top:24px;left:28px;color:var(--mute);text-decoration:none;font-size:13px}
+#login>.public-back:hover{color:var(--acc)}
+@media(min-width:901px){.lp-art{animation:lp-reveal .8s ease-out both}.lp-hero-copy{animation:lp-reveal .65s ease-out both}}
+@keyframes lp-reveal{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:1000px){.lp-wrap{padding-left:28px;padding-right:28px}.lp-brand small{display:none}.lp-hero{padding-top:55px;gap:5px}#landing h1{font-size:46px}.lp-feature{padding:22px}}
+@media(max-width:700px){.lp-wrap{padding-left:22px;padding-right:22px}.lp-header{padding-top:20px;padding-bottom:20px}.lp-brand{font-size:23px;gap:8px}.lp-mark{width:29px;height:29px}.lp-hero{grid-template-columns:1fr;padding-top:45px;padding-bottom:30px;gap:25px}#landing h1{font-size:43px;letter-spacing:-1.8px;max-width:500px}.lp-copy{font-size:14px}.lp-eyebrow{font-size:9px;letter-spacing:1.5px}.lp-art{max-width:500px;width:100%;margin:auto}.lp-features{padding-top:45px;padding-bottom:45px}.lp-feature-head{display:block}.lp-feature-head p{margin-top:16px;max-width:none}#landing h2{font-size:27px}.lp-feature-grid{grid-template-columns:1fr}.lp-feature-top{margin-bottom:20px}.lp-footer{flex-direction:column;gap:10px}.lp-actions{gap:20px}}
+@media(prefers-reduced-motion:reduce){.lp-art,.lp-hero-copy{animation:none}#landing .lp-primary{transition:none}}
+#adm #inventory th:first-child{width:26%}
+#adm #inventory th:last-child{width:31%}
+#inventory small{display:block;color:var(--mute);margin-top:4px}
+#partDialog{width:min(410px,94vw);background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:22px;overflow-wrap:anywhere}
+#partDialog::backdrop{background:#0009}
+#partForm h3{margin:0 0 16px;font-size:17px}
+#partForm fieldset{padding:0;border:none;margin:0;min-width:0}
+#partForm label{display:grid;gap:5px;margin-bottom:12px}
+#partForm label span,#partSummary{color:var(--mute)}
+#partSummary{margin-bottom:14px}
+#partForm .bar{justify-content:flex-end;margin:12px 0 0}
+</style>
+</head>
+<body>
+
+<div id="landing">
+  <div class="lp-wrap">
+    <div class="lp-header">
+      <a class="lp-brand" href="#" aria-label="PdM"><span class="lp-mark" aria-hidden="true">⌁</span>PdM<small data-i="lp_brand"></small></a>
+      <div class="lp-language">
+        <select onchange="setLang(this.value)" class="langsel" aria-label="Language"><option value="ru">RU</option><option value="en">EN</option><option value="zh">中文</option></select>
+      </div>
+    </div>
+    <div class="lp-hero">
+      <div class="lp-hero-copy">
+        <div class="lp-eyebrow" data-i="lp_eyebrow"></div>
+        <h1><span style="color:inherit" data-i="lp_title"></span><br><span data-i="lp_accent"></span></h1>
+        <p class="lp-copy" data-i="lp_copy"></p>
+        <div class="lp-actions"><a class="lp-primary" href="#login"><span data-i="lp_enter"></span><span aria-hidden="true">→</span></a></div>
+      </div>
+      <div class="lp-art">
+        <div class="lp-art-label"><span class="lp-art-note"><span class="lp-dot"></span><span data-i="lp_demo"></span></span></div>
+        <svg viewBox="0 0 580 460" role="img" aria-labelledby="lp-machine-title">
+          <title id="lp-machine-title" data-i="lp_machine"></title>
+          <defs>
+            <pattern id="lp-grid" width="28" height="28" patternUnits="userSpaceOnUse" patternTransform="matrix(1 .45 -1 .45 290 120)"><path d="M 28 0 L 0 0 0 28" fill="none" stroke="#668c79" stroke-opacity=".17"/></pattern>
+            <linearGradient id="lp-front" x2="0" y2="1"><stop stop-color="#40544e"/><stop offset="1" stop-color="#24362f"/></linearGradient>
+            <linearGradient id="lp-side" x2="1" y2="1"><stop stop-color="#263c33"/><stop offset="1" stop-color="#15271f"/></linearGradient>
+            <linearGradient id="lp-window" x2="1" y2="1"><stop stop-color="#0a1a14"/><stop offset="1" stop-color="#223e30"/></linearGradient>
+          </defs>
+          <ellipse cx="294" cy="341" rx="208" ry="74" fill="#000" opacity=".15"/>
+          <path d="M20 220 290 80 565 220 300 416Z" fill="url(#lp-grid)"/>
+          <g stroke="#6e8e7d" stroke-width="1" stroke-linejoin="round">
+            <!-- Isometric CNC enclosure -->
+            <path d="m138 316 200 59 122-70-198-58Z" fill="#111e18"/>
+            <path d="m138 303 200 59 122-70v13l-122 70-200-59Z" fill="#1d3026"/>
+            <path d="m147 148 193 57v146l-193-57Z" fill="url(#lp-front)"/>
+            <path d="m340 205 109-63v146l-109 63Z" fill="url(#lp-side)"/>
+            <path d="m147 148 109-63 193 57-109 63Z" fill="#4d6357"/>
+            <path d="m159 145 99-56 177 53-98 56Z" fill="#3e5548" stroke="#6e8e7d"/>
+            <path d="m165 172 110 33v102l-110-33Z" fill="#15281e"/>
+            <path d="m173 182 94 28v77l-94-28Z" fill="url(#lp-window)" stroke="#547460"/>
+            <path d="m181 192 76 23v58l-76-23Z" fill="none" stroke="#3e5a48"/>
+            <!-- Spindle and workpiece behind the window -->
+            <path d="m205 193 28 8v32l-28-8Z" fill="#576f5c"/>
+            <path d="m215 228 9 3v17l-9-3Z" fill="#b7c3ae"/>
+            <path d="m187 254 52 16 15-10-52-16Z" fill="#71866b"/>
+            <path d="m187 254 52 16v8l-52-16Z" fill="#3e5542"/>
+            <path d="m212 251 19 6 9-5-20-6Z" fill="#e6ad64" stroke="#e6ad64"/>
+            <path d="m278 190 49 15v126l-49-14Z" fill="#384c3f"/>
+            <path d="m287 243 3 1v25l-3-1Z" fill="#a3b3a0"/>
+            <!-- Operator panel -->
+            <path d="m358 215 68-39v74l-68 39Z" fill="#102219"/>
+            <path d="m365 216 53-30v39l-53 30Z" fill="#1f3a2a"/>
+            <path d="m372 226 8-8 7 3 8-14 8 1 7-10" fill="none" stroke="#a5d7a9" stroke-width="2"/>
+            <path d="m368 265 11-6m6-4 11-6m6-4 11-6" stroke="#9ca88f" stroke-width="3"/>
+            <ellipse cx="415" cy="253" rx="4" ry="6" fill="#ffad50" stroke="none"/>
+            <!-- Ventilation and base details -->
+            <path d="m369 305 59-34m-59 40 59-34m-59 40 59-34" stroke="#4b6854"/>
+            <path d="m157 280 109 33m31 10 29 9" stroke="#15281e" stroke-width="3"/>
+            <path d="m171 325 14 4v13l-14-4Zm230-3 15-9v13l-15 9Z" fill="#0e1c14"/>
+            <!-- Stack light -->
+            <path d="M374 121v-22" stroke="#9bab94" stroke-width="4"/>
+            <path d="M368 99v-16q6-5 12 0v16q-6 4-12 0" fill="#9cce9d" stroke="#a2c39d"/>
+          </g>
+          <!-- Sensor callouts are illustrative, not live readings. -->
+          <g fill="none" stroke="#ffad50" stroke-width="1">
+            <path d="m220 234-84-25H72v-71" stroke-dasharray="3 4" opacity=".7"/>
+            <path d="m373 229 94-53h53v-68" stroke-dasharray="3 4" opacity=".7"/>
+            <path d="m303 303 67 72h112" stroke-dasharray="3 4" opacity=".7"/>
+            <circle cx="220" cy="234" r="5" fill="#ffad50" stroke="#17251d" stroke-width="3"/><circle cx="220" cy="234" r="10" opacity=".4"/>
+            <circle cx="373" cy="229" r="5" fill="#ffad50" stroke="#17251d" stroke-width="3"/><circle cx="373" cy="229" r="10" opacity=".4"/>
+            <circle cx="303" cy="303" r="5" fill="#ffad50" stroke="#17251d" stroke-width="3"/><circle cx="303" cy="303" r="10" opacity=".4"/>
+          </g>
+          <g font-family="Consolas,monospace">
+            <rect x="30" y="78" width="115" height="62" rx="5" fill="#17231f" stroke="#526a594d"/>
+            <text x="43" y="99" font-size="9" fill="#93a99a" data-i="lp_temperature"></text><text x="43" y="123" font-size="20" fill="#e8eee1">310<tspan font-size="11" fill="#8fa58f"> K</tspan></text>
+            <rect x="432" y="47" width="118" height="62" rx="5" fill="#17231f" stroke="#526a594d"/>
+            <text x="445" y="68" font-size="9" fill="#93a99a" data-i="lp_speed"></text><text x="445" y="92" font-size="20" fill="#e8eee1">1 500<tspan font-size="9" fill="#8fa58f" dx="4" data-i="lp_rpm"></tspan></text>
+            <rect x="403" y="348" width="146" height="67" rx="5" fill="#17231f" stroke="#526a594d"/>
+            <text x="416" y="368" font-size="9" fill="#93a99a" data-i="lp_torque"></text><path d="m416 392 12-2 8 5 10-17 9 10 10-6 9 12 10-9 10 4 12-7 12 6 8-4" fill="none" stroke="#ffad50" stroke-width="1.5"/>
+          </g>
+        </svg>
+      </div>
+    </div>
+    <div class="lp-features" id="about">
+      <div class="lp-section-label" data-i="lp_section"></div>
+      <div class="lp-feature-head"><h2 data-i="lp_heading"></h2><p data-i="lp_intro"></p></div>
+      <div class="lp-feature-grid">
+        <article class="lp-feature"><div class="lp-feature-top"><svg viewBox="0 0 28 28" aria-hidden="true"><rect x="3" y="4" width="22" height="17" rx="2"/><path d="M9 25h10M14 21v4M6 14h4l3-6 4 10 3-5h3"/></svg></div><h3 data-i="lp_f1"></h3><p data-i="lp_f1text"></p></article>
+        <article class="lp-feature"><div class="lp-feature-top"><svg viewBox="0 0 28 28" aria-hidden="true"><path d="m14 3 11 20H3Z" stroke-linejoin="round"/><path d="M14 10v6m0 3v1"/></svg></div><h3 data-i="lp_f2"></h3><p data-i="lp_f2text"></p></article>
+        <article class="lp-feature"><div class="lp-feature-top"><svg viewBox="0 0 28 28" aria-hidden="true"><rect x="6" y="5" width="17" height="20" rx="2"/><path d="M11 5V3h7v4h-7M10 13l2 2 4-5m-6 10h9"/></svg></div><h3 data-i="lp_f3"></h3><p data-i="lp_f3text"></p></article>
+      </div>
+    </div>
+    <div class="lp-footer"><span><strong>PdM</strong> · <span data-i="lp_footer"></span></span><span data-i="lp_footer_note"></span></div>
+  </div>
+</div>
+
+<div id="login" class="hide">
+  <a class="public-back" href="#"><span aria-hidden="true">← </span><span data-i="lp_back"></span></a>
+  <form id="signinForm" onsubmit="doLogin(event)">
+    <div style="font-weight:700;font-size:18px"><span style="color:var(--acc)">PdM</span> · <span data-i="title"></span></div>
+    <div class="mute" data-i="subtitle"></div>
+    <input id="lg" data-ph="login" autocomplete="username" required>
+    <input id="pw" type="password" data-ph="password" autocomplete="current-password" required>
+    <button class="pri" data-i="signin"></button>
+    <button type="button" data-i="register" onclick="openEmail('register')"></button>
+    <button type="button" data-i="forgot" onclick="openEmail('reset')"></button>
+    <div class="err" id="lerr"></div>
+    <div class="mute" style="font-size:12px">admin / admin123 · engineer / engineer123</div>
+    <select onchange="setLang(this.value)" class="langsel"><option value="ru">Русский</option><option value="en">English</option><option value="zh">中文</option></select>
+  </form>
+  <form id="emailForm" class="hide" onsubmit="return false">
+    <strong id="emailTitle"></strong>
+    <input id="mailAddress" type="email" placeholder="Email" autocomplete="email" maxlength="254" required>
+    <input id="mailCode" data-ph="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{8}" maxlength="8">
+    <input id="mailName" data-ph="fio" autocomplete="name" maxlength="200">
+    <input id="mailPassword" data-ph="newpw" type="password" autocomplete="new-password" minlength="8" maxlength="72">
+    <span id="emailNotice" role="status"></span>
+    <button class="pri" id="emailSubmit"></button>
+    <button type="button" id="resend" data-i="resend" onclick="emailSend().catch(err=>showEmailError(err))"></button>
+    <button type="button" data-i="back" onclick="backToLogin()"></button>
+  </form>
+</div>
+
+<div id="app" class="hide">
+<header>
+  <div class="logo"><span>PdM</span> · <span style="color:var(--text)" data-i="title"></span></div>
+  <div class="sp"></div>
+  <select onchange="setLang(this.value)" class="langsel"><option value="ru">RU</option><option value="en">EN</option><option value="zh">中文</option></select>
+  <div class="who" id="who"></div>
+  <button onclick="logout()" data-i="logout"></button>
+</header>
+<nav id="nav">
+  <button data-tab="mon" data-i="t_mon"></button>
+  <button data-tab="inc" data-i="t_inc"></button>
+  <button data-tab="wh" data-i="t_wh"></button>
+  <button data-tab="ord" data-i="t_ord"></button>
+  <button data-tab="rep" data-i="t_rep"></button>
+  <button data-tab="adm" data-i="t_adm" class="adm"></button>
+</nav>
+<main>
+
+<section id="mon">
+  <div class="bar">
+    <input id="eqq" data-ph="search" oninput="loadEq()">
+    <select id="eqs" onchange="loadEq()"><option value="id">ID</option><option value="name" data-i="name"></option><option value="status" data-i="status"></option></select>
+    <span class="mute" id="eqinfo"></span>
+  </div>
+  <div class="grid" id="eqgrid"></div>
+  <h3 data-i="grafana"></h3>
+  <p class="mute" style="line-height:1.6" data-i="engineering_note"></p>
+  <iframe id="graf" title="Grafana"></iframe>
+</section>
+
+<section id="inc">
+  <div class="bar">
+    <select id="incst" onchange="loadInc()">
+      <option value="" data-i="all"></option><option value="new" data-i="st_new"></option>
+      <option value="normalized">Нормализован</option><option value="confirmed" data-i="st_confirmed"></option><option value="rejected" data-i="st_rejected"></option><option value="closed" data-i="st_closed"></option>
+    </select>
+    <select id="incord" onchange="loadInc()"><option value="desc" data-i="newest"></option><option value="asc" data-i="oldest"></option></select>
+  </div>
+  <table><thead><tr><th>#</th><th data-i="time"></th><th data-i="equipment"></th><th data-i="ftype"></th><th data-i="risk"></th><th data-i="status"></th><th data-i="reviewer"></th><th></th></tr></thead><tbody id="inctb"></tbody></table>
+</section>
+
+<section id="wh">
+  <div class="cols">
+    <div>
+      <div class="bar"><input id="pq" data-ph="search" oninput="loadParts()"></div>
+      <table><thead><tr><th data-i="sku"></th><th data-i="name"></th><th data-i="category"></th><th data-i="stock"></th><th data-i="price"></th><th></th></tr></thead><tbody id="ptb"></tbody></table>
+    </div>
+    <div class="box">
+      <h2 data-i="cart"></h2>
+      <table><thead><tr><th data-i="name"></th><th data-i="qty"></th><th data-i="sum"></th><th></th></tr></thead><tbody id="ctb"></tbody></table>
+      <div class="bar" style="margin-top:12px">
+        <label class="mute" data-i="currency"></label>
+        <select id="cur" onchange="loadCart()"><option>BYN</option><option>USD</option><option>RUB</option><option>CNY</option></select>
+      </div>
+      <div class="bar"><label class="mute" data-i="basis"></label><select id="cinc" style="flex:1"></select></div>
+      <div class="tot" id="ctot"></div>
+      <button class="pri" onclick="checkout()" data-i="checkout"></button>
+      <div class="mute" style="font-size:12px;margin-top:8px" data-i="disc_hint"></div>
+    </div>
+  </div>
+</section>
+
+<section id="ord">
+  <table><thead><tr><th data-i="number"></th><th data-i="time"></th><th data-i="equipment"></th><th data-i="author"></th><th data-i="discount"></th><th data-i="total"></th><th data-i="status"></th><th></th></tr></thead><tbody id="otb"></tbody></table>
+</section>
+
+<section id="rep">
+  <div class="grid">
+    <div class="box"><h2 data-i="docs"></h2>
+      <p class="mute" data-i="docs_hint"></p>
+      <button onclick="dl('/api/reports/runtime.xlsx','runtime_report.xlsx')">Excel · <span data-i="runtime"></span></button>
+    </div>
+    <div class="box"><h2 data-i="export"></h2>
+      <div class="bar"><button onclick="dl('/api/export/incidents?fmt=json','incidents.json')">JSON · <span data-i="t_inc"></span></button>
+      <button onclick="dl('/api/export/incidents?fmt=xml','incidents.xml')">XML · <span data-i="t_inc"></span></button></div>
+      <div class="bar"><button onclick="dl('/api/export/telemetry.csv?limit=10000','telemetry.csv')">CSV · <span data-i="telemetry"></span></button><button onclick="dl('/api/export/telemetry?fmt=json','telemetry.json')">JSON · <span data-i="telemetry"></span></button><button onclick="dl('/api/export/telemetry?fmt=xml','telemetry.xml')">XML · <span data-i="telemetry"></span></button></div>
+      <div class="bar adm"><button onclick="dl('/api/export/audit?fmt=json','audit.json')">JSON · audit</button>
+      <button onclick="dl('/api/export/audit?fmt=xml','audit.xml')">XML · audit</button></div>
+    </div>
+    <div class="box adm"><h2 data-i="import"></h2>
+      <p class="mute" data-i="import_hint"></p>
+      <div class="bar"><span data-i="equipment"></span><input type="file" accept=".csv,.json" onchange="imp('/api/import/equipment',this)"></div>
+      <div class="bar"><span data-i="t_wh"></span><input type="file" accept=".csv,.json" onchange="imp('/api/import/parts',this)"></div>
+    </div>
+  </div>
+</section>
+
+<section id="adm">
+  <div id="simulator-panel" class="box hide" style="margin-bottom:20px">
+    <h2>Демонстрационный стенд AI4I</h2>
+    <div class="bar"><label>Модель <select id="algorithm"><option value="MLP">Двухэтапная MLP</option><option value="RF">Random Forest</option></select></label>
+    <label>Целевая полнота <select id="sensitivity" aria-describedby="rfLimit"><option value="70">70%</option><option value="80">80%</option><option value="90">90%</option><option value="95" id="target95">95%</option></select></label>
+    <button id="applyConfig" onclick="applyConfig()">Сохранить</button><span class="mute" id="activeModel"></span></div>
+    <p id="rfLimit" class="mute" hidden>95% недоступны для Random Forest. При такой цели порог равен нулю, и каждый замер считался бы тревожным.</p>
+    <div style="overflow:auto"><table><thead><tr><th>Станок</th><th>Состояние</th><th>Сценарий</th><th>Управление</th></tr></thead><tbody id="simtb"></tbody></table></div>
+    <details style="margin-top:14px;overflow:auto"><summary>Последние запуски</summary><table><thead><tr><th>Запуск</th><th>Станок</th><th>Модель</th><th>Сценарий</th><th>Первое предупреждение</th><th>Итог</th></tr></thead><tbody id="runHistory"></tbody></table></details>
+  </div>
+  <div class="cols">
+    <div>
+      <h2 data-i="users"></h2>
+      <form class="bar" onsubmit="addUser(event)">
+        <input name="login" data-ph="login" required><input name="password" data-ph="password" required>
+        <input name="full_name" data-ph="fio" required>
+        <select name="role"><option value="engineer" data-i="engineer"></option><option value="admin" data-i="admin"></option></select>
+        <button class="pri" data-i="add"></button>
+      </form>
+      <table><thead><tr><th>ID</th><th data-i="login"></th><th data-i="fio"></th><th data-i="role"></th><th data-i="active"></th><th></th></tr></thead><tbody id="utb"></tbody></table>
+
+      <h2 style="margin-top:24px" data-i="equipment"></h2>
+      <form class="bar" onsubmit="addEq(event)">
+        <input name="name" data-ph="name" required style="flex:1"><select name="machine_type"><option>L</option><option selected>M</option><option>H</option></select>
+        <input name="description" data-ph="descr"><button class="pri" data-i="add"></button>
+      </form>
+      <table><thead><tr><th>ID</th><th data-i="name"></th><th data-i="class"></th><th data-i="descr"></th><th></th></tr></thead><tbody id="aetb"></tbody></table>
+
+      <div class="bar" style="margin-top:24px;justify-content:space-between">
+        <h2 style="margin:0" data-i="inventory"></h2>
+        <button class="pri" onclick="openPart()" data-i="newPart"></button>
+      </div>
+      <table id="inventory"><thead><tr><th data-i="name"></th><th data-i="category"></th>
+        <th data-i="stock"></th><th data-i="price"></th><th data-i="action"></th></tr></thead>
+        <tbody id="inventoryRows"></tbody>
+      </table>
+      <dialog id="partDialog" aria-labelledby="partTitle">
+        <form id="partForm" onsubmit="savePart(event)">
+          <h3 id="partTitle"></h3>
+          <fieldset id="partFields">
+            <label><span data-i="sku"></span><input name="sku" maxlength="64" required pattern=".*\S.*"></label>
+            <label><span data-i="name"></span><input name="name" maxlength="200" required pattern=".*\S.*"></label>
+            <label><span data-i="category"></span><input name="category" maxlength="100"></label>
+            <label><span data-i="stock"></span><input name="stock" type="number" min="0" max="2147483647" required></label>
+            <label><span data-i="price"></span><input name="base_price" type="number" step="0.01" min="0" max="9999999999.99" required></label>
+          </fieldset>
+          <fieldset id="receiptFields">
+            <div id="partSummary"></div>
+            <label><span data-i="received"></span><input name="qty" type="number" min="1" required></label>
+            <output id="partTotal"></output>
+          </fieldset>
+          <div class="err" role="alert" id="partError"></div>
+          <div class="bar"><button type="button" onclick="this.closest('dialog').close()" data-i="dismiss"></button>
+            <button type="submit" class="pri"></button></div>
+        </form>
+      </dialog>
+    </div>
+    <div>
+      <h2 data-i="rates"></h2>
+      <table><thead><tr><th data-i="currency"></th><th>BYN</th><th data-i="updated"></th><th></th></tr></thead><tbody id="rtb"></tbody></table>
+      <h2 style="margin-top:24px" data-i="audit"></h2>
+      <div style="max-height:520px;overflow:auto"><table><thead><tr><th data-i="time"></th><th data-i="login"></th><th data-i="action"></th><th></th></tr></thead><tbody id="atb"></tbody></table></div>
+    </div>
+  </div>
+</section>
+</main>
+</div>
+<div id="toast"></div>
+
+<script>
+const I18N={
+ru:{title:"АИС диагностики AI4I",subtitle:"Мониторинг станков механообрабатывающего участка",login:"Логин",password:"Пароль",signin:"Войти",logout:"Выход",
+t_mon:"Мониторинг",t_inc:"Инциденты",t_wh:"Склад и корзина",t_ord:"Наряды",t_rep:"Отчёты и обмен данными",t_adm:"Администрирование",
+search:"Поиск…",name:"Наименование",status:"Статус",grafana:"Потоковые графики телеметрии (Grafana)",all:"Все",newest:"Сначала новые",oldest:"Сначала старые",
+time:"Время",equipment:"Оборудование",ftype:"Тип отказа",risk:"Риск",reviewer:"Проверил",sku:"Артикул",category:"Категория",stock:"Остаток",price:"Цена, BYN",
+cart:"Корзина ТОиР",qty:"Кол-во",sum:"Сумма",currency:"Валюта",basis:"Инцидент",checkout:"Оформить наряд-заказ",
+disc_hint:"Оптовая скидка: от 10 шт — 5%, от 25 — 10%, от 50 — 15%",number:"Номер",author:"Исполнитель",discount:"Скидка",total:"Итого",
+docs:"Документы",docs_hint:"Дефектный акт (PDF) — во вкладке «Инциденты», наряд-допуск (Word) — во вкладке «Наряды».",runtime:"сводная ведомость наработки",
+export:"Экспорт",import:"Импорт",import_hint:"CSV (разделитель , или ;) или JSON-массив. Склад обновляется по артикулу.",telemetry:"телеметрия",
+users:"Пользователи",fio:"ФИО",role:"Роль",active:"Активен",engineer:"Инженер ТОиР",admin:"Администратор",add:"Добавить",save:"Сохранить",
+class:"Класс",descr:"Описание",rates:"Курсы валют",updated:"Обновлён",audit:"Журнал аудита",action:"Действие",
+st_ok:"Норма",st_alarm:"Тревога",st_maintenance:"На ТО",st_new:"Новый",st_confirmed:"Подтверждён",st_rejected:"Отклонён",st_closed:"Закрыт",
+st_in_progress:"В работе",st_done:"Выполнен",st_cancelled:"Отменён",confirm:"Подтвердить",reject:"Отклонить",parts:"Запчасти",
+to_cart:"В корзину",added:"Добавлено в корзину",empty:"Корзина пуста",subtotal:"Сумма без скидки",no_incident:"— без привязки —",
+created:"Создан наряд",block:"Заблокировать",unblock:"Разблокировать",del:"Удалить",edit:"Изменить",yes:"да",no:"нет",
+air:"Т воздуха, K",proc:"Т процесса, K",rpm:"Обороты, об/мин",torque:"Момент, Н·м",wear:"Износ резца, мин",nodata:"нет данных от датчиков",
+open_inc:"открытых инцидентов",sure:"Удалить?",imported:"Импортировано записей",
+OK:"Норма",TWF:"Износ инструмента",HDF:"Нарушение теплоотвода",PWF:"Отказ по мощности",OSF:"Перегрузка"},
+en:{title:"Predictive Maintenance IS",subtitle:"Machine shop equipment monitoring",login:"Login",password:"Password",signin:"Sign in",logout:"Log out",
+t_mon:"Monitoring",t_inc:"Incidents",t_wh:"Warehouse & cart",t_ord:"Work orders",t_rep:"Reports & data exchange",t_adm:"Administration",
+search:"Search…",name:"Name",status:"Status",grafana:"Live telemetry charts (Grafana)",all:"All",newest:"Newest first",oldest:"Oldest first",
+time:"Time",equipment:"Equipment",ftype:"Failure type",risk:"Risk",reviewer:"Reviewed by",sku:"SKU",category:"Category",stock:"Stock",price:"Price, BYN",
+cart:"Maintenance cart",qty:"Qty",sum:"Sum",currency:"Currency",basis:"Incident",checkout:"Create work order",
+disc_hint:"Bulk discount: 10+ pcs — 5%, 25+ — 10%, 50+ — 15%",number:"Number",author:"Assignee",discount:"Discount",total:"Total",
+docs:"Documents",docs_hint:"Defect report (PDF) — Incidents tab, work permit (Word) — Work orders tab.",runtime:"equipment runtime summary",
+export:"Export",import:"Import",import_hint:"CSV (, or ; separated) or JSON array. Parts are upserted by SKU.",telemetry:"telemetry",
+users:"Users",fio:"Full name",role:"Role",active:"Active",engineer:"Maintenance engineer",admin:"Administrator",add:"Add",save:"Save",
+class:"Class",descr:"Description",rates:"Exchange rates",updated:"Updated",audit:"Audit log",action:"Action",
+st_ok:"Normal",st_alarm:"Alarm",st_maintenance:"Maintenance",st_new:"New",st_confirmed:"Confirmed",st_rejected:"Rejected",st_closed:"Closed",
+st_in_progress:"In progress",st_done:"Done",st_cancelled:"Cancelled",confirm:"Confirm",reject:"Reject",parts:"Parts",
+to_cart:"Add",added:"Added to cart",empty:"Cart is empty",subtotal:"Subtotal",no_incident:"— none —",
+created:"Work order created",block:"Block",unblock:"Unblock",del:"Delete",edit:"Edit",yes:"yes",no:"no",
+air:"Air temp, K",proc:"Process temp, K",rpm:"Speed, rpm",torque:"Torque, N·m",wear:"Tool wear, min",nodata:"no sensor data",
+open_inc:"open incidents",sure:"Delete?",imported:"Records imported",
+OK:"Normal",TWF:"Tool wear failure",HDF:"Heat dissipation failure",PWF:"Power failure",OSF:"Overstrain failure"},
+zh:{title:"预测性维护信息系统",subtitle:"机加工车间设备监控",login:"用户名",password:"密码",signin:"登录",logout:"退出",
+t_mon:"监控",t_inc:"事件",t_wh:"仓库与购物车",t_ord:"工单",t_rep:"报表与数据交换",t_adm:"管理",
+search:"搜索…",name:"名称",status:"状态",grafana:"实时遥测图表 (Grafana)",all:"全部",newest:"最新优先",oldest:"最早优先",
+time:"时间",equipment:"设备",ftype:"故障类型",risk:"风险",reviewer:"审核人",sku:"货号",category:"类别",stock:"库存",price:"价格, BYN",
+cart:"维修购物车",qty:"数量",sum:"金额",currency:"货币",basis:"事件",checkout:"生成工单",
+disc_hint:"批量折扣：10件以上 5%，25件以上 10%，50件以上 15%",number:"编号",author:"执行人",discount:"折扣",total:"合计",
+docs:"文档",docs_hint:"缺陷报告 (PDF) 在「事件」页，作业许可证 (Word) 在「工单」页。",runtime:"设备运行时间汇总",
+export:"导出",import:"导入",import_hint:"CSV（, 或 ; 分隔）或 JSON 数组。按货号更新库存。",telemetry:"遥测",
+users:"用户",fio:"姓名",role:"角色",active:"启用",engineer:"维修工程师",admin:"管理员",add:"添加",save:"保存",
+class:"等级",descr:"描述",rates:"汇率",updated:"更新时间",audit:"审计日志",action:"操作",
+st_ok:"正常",st_alarm:"报警",st_maintenance:"维修中",st_new:"新",st_confirmed:"已确认",st_rejected:"已驳回",st_closed:"已关闭",
+st_in_progress:"进行中",st_done:"已完成",st_cancelled:"已取消",confirm:"确认",reject:"驳回",parts:"配件",
+to_cart:"加入",added:"已加入购物车",empty:"购物车为空",subtotal:"小计",no_incident:"— 无 —",
+created:"已生成工单",block:"停用",unblock:"启用",del:"删除",edit:"编辑",yes:"是",no:"否",
+air:"空气温度, K",proc:"工艺温度, K",rpm:"转速, rpm",torque:"扭矩, N·m",wear:"刀具磨损, 分钟",nodata:"无传感器数据",
+open_inc:"未关闭事件",sure:"确定删除？",imported:"已导入记录",
+OK:"正常",TWF:"刀具磨损故障",HDF:"散热故障",PWF:"功率故障",OSF:"过载故障"}};
+Object.assign(I18N.ru,{login:"Логин или email",register:"Регистрация",forgot:"Забыли пароль?",code:"8 цифр из письма",newpw:"Новый пароль (от 8 символов)",send:"Отправить код",resend:"Отправить код повторно",back:"Вернуться ко входу",notice:"Если адрес подходит для этой операции, код придёт на почту. Он действует 10 минут. Повторная отправка доступна через минуту.",ready:"Готово. Войдите с новым паролем.",profile:"Профиль"});
+Object.assign(I18N.en,{login:"Login or email",register:"Register",forgot:"Forgot password?",code:"8-digit email code",newpw:"New password (8+ characters)",send:"Send code",resend:"Resend code",back:"Back to sign in",notice:"If eligible, you will receive a code valid for 10 minutes. You can resend it after a minute.",ready:"Done. Sign in with your new password.",profile:"Profile"});
+Object.assign(I18N.zh,{login:"用户名或邮箱",register:"注册",forgot:"忘记密码？",code:"邮件中的八位验证码",newpw:"新密码（至少8个字符）",send:"发送验证码",resend:"重新发送验证码",back:"返回登录",notice:"符合条件的邮箱将收到有效期十分钟的验证码。一分钟后可重发。",ready:"设置完成，请使用新密码登录。",profile:"个人资料"});
+Object.assign(I18N.ru,{
+lp_brand:"Мониторинг и обслуживание оборудования",lp_enter:"Войти в систему",
+lp_eyebrow:"Диагностика оборудования",lp_title:"Понимать состояние.",lp_accent:"Распознавать отказы.",
+lp_copy:"Сигналы станков становятся понятными решениями. Наблюдайте за оборудованием, выявляйте признаки неисправностей и планируйте обслуживание в единой системе.",
+lp_demo:"Иллюстрация данных",lp_machine:"Станок с датчиками",lp_temperature:"Температура",lp_speed:"Обороты",lp_torque:"Момент",lp_rpm:"об/мин",
+lp_section:"Возможности системы",
+lp_heading:"Весь путь обслуживания.\nВ одном пространстве.",lp_intro:"Данные, диагностика и действия — связанный процесс для инженера и предприятия.",
+lp_f1:"Оборудование на виду",lp_f1text:"Температура, обороты, нагрузка и износ инструмента. Текущие показания и история изменений помогают видеть состояние каждого станка.",
+lp_f2:"Сигналы требуют внимания",lp_f2text:"Модель машинного обучения оценивает риск отказа. Система фиксирует инцидент, а инженер проверяет и подтверждает необходимость обслуживания.",
+lp_f3:"От инцидента к действию",lp_f3text:"Подбор запчастей, ремонтные наряды и учёт складских остатков. Результаты обслуживания и отчёты остаются в системе.",
+lp_footer:"Система диагностики оборудования",lp_footer_note:"Технологии, которые помогают заботиться об оборудовании.",lp_back:"На главную"
+});
+Object.assign(I18N.en,{
+lp_brand:"Equipment monitoring and maintenance",lp_enter:"Sign in",
+lp_eyebrow:"Predictive maintenance",lp_title:"Understand condition.",lp_accent:"Anticipate failures.",
+lp_copy:"Turn machine signals into informed decisions. Monitor equipment, identify signs of failure and plan maintenance in one connected system.",
+lp_demo:"Illustrative data",lp_machine:"Machine with sensors",lp_temperature:"Temperature",lp_speed:"Spindle speed",lp_torque:"Torque",lp_rpm:"rpm",
+lp_section:"System capabilities",
+lp_heading:"The entire maintenance journey. In one place.",lp_intro:"Data, diagnosis and action — a connected workflow for engineers and their teams.",
+lp_f1:"Equipment in view",lp_f1text:"Temperature, speed, load and tool wear. Current readings and historical trends help you understand the condition of every machine.",
+lp_f2:"Signals worth investigating",lp_f2text:"A machine learning model assesses failure risk. The system records an incident for an engineer to review and confirm the need for maintenance.",
+lp_f3:"From incident to action",lp_f3text:"Select spare parts, create work orders and track inventory. Maintenance results and reports stay in the system.",
+lp_footer:"Predictive maintenance system",lp_footer_note:"Technology that helps you care for equipment.",lp_back:"Back to home"
+});
+Object.assign(I18N.zh,{
+lp_brand:"设备监控与维护",lp_enter:"登录系统",
+lp_eyebrow:"预测性维护",lp_title:"了解设备状态。",lp_accent:"预见故障风险。",
+lp_copy:"将设备信号转化为明智决策。在同一系统中监控设备、识别故障征兆并规划维护工作。",
+lp_demo:"示例数据",lp_machine:"配备传感器的机床",lp_temperature:"温度",lp_speed:"转速",lp_torque:"扭矩",lp_rpm:"转/分",
+lp_section:"系统功能",
+lp_heading:"维护全流程，尽在一处。",lp_intro:"将数据、诊断和行动相连接，为工程师与企业提供完整工作流程。",
+lp_f1:"掌握设备状态",lp_f1text:"温度、转速、负载和刀具磨损。通过实时读数与历史趋势了解每台设备的状态。",
+lp_f2:"关注异常信号",lp_f2text:"机器学习模型评估故障风险。系统记录事件，由工程师检查并确认维护需求。",
+lp_f3:"从事件到行动",lp_f3text:"选择备件、创建维修工单并管理库存。维护结果与报告均保存在系统中。",
+lp_footer:"预测性维护系统",lp_footer_note:"用技术助力设备维护。",lp_back:"返回首页"
+});
+Object.assign(I18N.ru,{cart_qty_error:"Количество должно быть целым числом от 1 до 1000"});
+Object.assign(I18N.ru,{"risk": "Оценка ML", "stopped": "Остановлен", "power": "Мощность, кВт", "st_warning": "Предупреждение", "level_normal": "Норма", "level_warning": "Предупреждение", "level_critical": "Аварийная остановка", "current_state": "Состояние по измерениям", "engineering_note": "Модель оценивает текущий замер. Три превышения порога подряд создают предупреждение. При устойчивом снижении риска оно снимается автоматически. Подтверждение переводит станок на ТО. Аварийная остановка возможна и без предупреждения.", "st_normalized": "Нормализован"});
+Object.assign(I18N.en,{cart_qty_error:"Quantity must be a whole number from 1 to 1000"});
+Object.assign(I18N.en,{"risk": "ML score", "stopped": "Stopped", "power": "Power, kW", "st_warning": "Warning", "level_normal": "Normal", "level_warning": "Warning", "level_critical": "Emergency stop", "current_state": "Measured condition", "engineering_note": "The model evaluates the current sample. Three consecutive threshold hits trigger a warning. A sustained recovery clears it. Confirmation starts maintenance. A simulated stop can occur without warning.", "st_normalized": "Normalized"});
+Object.assign(I18N.zh,{cart_qty_error:"数量必须是1到1000之间的整数"});
+Object.assign(I18N.zh,{"risk": "ML评分", "stopped": "已停机", "power": "功率，kW", "st_warning": "预警", "level_normal": "正常", "level_warning": "预警", "level_critical": "紧急停机", "current_state": "测量状态", "engineering_note": "模型评估当前测量值。连续三次超过阈值将触发预警。风险持续下降后预警自动解除。确认后进入维护。设备可能在没有预警时停机。", "st_normalized": "恢复正常"});
+Object.assign(I18N.ru,{last_reading:"Последний замер",stale:"Данные устарели (>5 с)"});
+Object.assign(I18N.en,{last_reading:"Last reading",stale:"Stale data (>5 s)"});
+Object.assign(I18N.zh,{last_reading:"最后读数",stale:"数据已过期（超过5秒）"});
+Object.assign(I18N.ru,{inventory:"Управление складом",newPart:"Добавить запчасть",restock:"Пополнить",received:"Поступило, шт.",afterReceipt:"Остаток после пополнения",dismiss:"Отмена"});
+Object.assign(I18N.en,{inventory:"Inventory management",newPart:"Add part",restock:"Restock",received:"Quantity received",afterReceipt:"New stock",dismiss:"Cancel"});
+Object.assign(I18N.zh,{inventory:"库存管理",newPart:"添加配件",restock:"补货",received:"入库数量",afterReceipt:"补货后库存",dismiss:"取消"});
+let lang=localStorage.getItem("lang")||"ru",token=localStorage.getItem("token"),me=null,tab="mon",cfg={};
+const mlName=m=>m==='RF'?'Random Forest':'Двухэтапная MLP'
+Object.assign(I18N.ru,{st_normalized:'Нормализован',level_critical:'Аварийная остановка',TWF:'Износ инструмента',HDF:'Нарушение теплоотвода',PWF:'Мощность вне пределов',OSF:'Перегрузка',RNF:'Случайный отказ',UNKNOWN:'Тип не определён',OK:'Норма',risk:'Риск отказа'})
+const t=k=>(I18N[lang]||I18N.ru)[k]??k, $=s=>document.querySelector(s), esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const fmtT=s=>s?new Date(s).toLocaleString(lang==="zh"?"zh-CN":lang):"—", num=(v,d=2)=>v==null?"—":Number(v).toFixed(d);
+const tag=(s,cls="")=>`<span class="tag s-${s} ${cls}">${t("st_"+s)}</span>`;
+
+function setLang(l){lang=l;localStorage.setItem("lang",l);document.documentElement.lang=l;
+  document.querySelectorAll("[data-i]").forEach(e=>e.textContent=t(e.dataset.i));
+  document.querySelectorAll("[data-ph]").forEach(e=>e.placeholder=t(e.dataset.ph));
+  document.querySelectorAll(".langsel").forEach(s=>s.value=l); if(me){$("#who").textContent=`${me.full_name} · ${t(me.role)}`;refresh();}}
+function toast(m){const e=$("#toast");e.textContent=m;e.style.display="block";clearTimeout(e._t);e._t=setTimeout(()=>e.style.display="none",3500);}
+
+function syncPublicView(){
+  if(me)return;
+  const signingIn=location.hash==="#login";
+  $("#landing").classList.toggle("hide",signingIn);
+  $("#login").classList.toggle("hide",!signingIn);
+  if(signingIn){backToLogin();window.scrollTo(0,0);$("#lg").focus();}
+  else if(location.hash==="#about")$("#about").scrollIntoView();
+  else window.scrollTo(0,0);
+}
+window.addEventListener("hashchange",syncPublicView);
+
+async function api(url,opt={},raw=false){
+  opt.headers={...(opt.headers||{}),Authorization:"Bearer "+token};
+  if(opt.body&&!(opt.body instanceof FormData)){opt.headers["Content-Type"]="application/json";opt.body=JSON.stringify(opt.body);}
+  const r=await fetch(url,opt);
+  if(r.status===401&&!url.endsWith("/login")){if(me)logout(true);throw new Error("401");}
+  if(!r.ok){let d;try{d=(await r.json()).detail}catch{d=r.statusText}
+    const m=Array.isArray(d)?d.map(x=>x.loc.at(-1)+": "+x.msg).join("; "):d;toast("⚠ "+m);throw new Error(m);}
+  if(raw)return r;
+  return r.headers.get("content-type")?.includes("json")?r.json():r;
+}
+async function dl(url, name) {
+  try {
+    const response = await api(url,{},true);
+    const b = await response.blob();
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(b);
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  } catch (err) {
+    console.error("Ошибка скачивания:", err);
+    alert("Не удалось скачать файл: " + err.message);
+  }
+}
+
+let emailPurpose, awaitingCode, emailRequestId=0, emailSending=false;
+function emailStage(verify){
+  awaitingCode=verify; $("#mailAddress").readOnly=false;
+  if(!verify){emailRequestId++;$("#mailCode").value='';}
+  for(const id of ["mailCode","mailPassword","mailName"]){
+    const visible=verify && (id!=="mailName" || emailPurpose==="register");
+    $("#"+id).classList.toggle("hide",!visible); $("#"+id).required=visible;
+  }
+  $("#resend").classList.toggle("hide",!verify);
+  $("#emailSubmit").textContent=t(verify?(emailPurpose==="register"?"register":"save"):"send");
+}
+$('#mailAddress').addEventListener('input',()=>{emailStage(false);$('#emailNotice').textContent='';});
+function openEmail(purpose){
+  emailPurpose=purpose; $("#emailForm").reset(); emailStage(false);
+  $("#signinForm").classList.add("hide"); $("#emailForm").classList.remove("hide");
+  $("#emailNotice").textContent=""; $("#emailTitle").textContent=t(purpose==="reset"?"forgot":"register");
+  $("#mailAddress").focus();
+}
+function backToLogin(){
+  emailStage(false);
+  $("#emailForm").classList.add("hide"); $("#signinForm").classList.remove("hide");
+  $("#emailForm").reset(); $("#pw").value="";
+}
+function showEmailError(err){$("#emailNotice").textContent=err.message;}
+async function emailSend(){
+  if(emailSending)return false;
+  const field=$('#mailAddress');
+  if(!field.checkValidity()){field.reportValidity();return false;}
+  const email=field.value.trim().toLowerCase(),purpose=emailPurpose,requestId=++emailRequestId;
+  emailSending=true;$('#emailSubmit').disabled=true;$('#resend').disabled=true;
+  try{
+    $('#emailNotice').textContent={ru:'Отправляем запрос…',en:'Sending request…',zh:'正在发送请求…'}[lang];
+    const result=await api('/api/auth/email-code',{method:'POST',body:{purpose,email}});
+    if(requestId!==emailRequestId)return false;
+    if(!result.sent)throw Error({ru:'Отправка кода не подтверждена. Попробуйте ещё раз.',en:'Code delivery was not confirmed. Please try again.',zh:'未确认验证码发送，请重试。'}[lang]);
+    emailStage(true);$('#emailNotice').textContent=t('notice');$('#mailCode').focus();
+    return true;
+  }catch(err){if(requestId===emailRequestId)throw err;return false;}
+  finally{emailSending=false;$('#emailSubmit').disabled=false;$('#resend').disabled=false;}
+}
+document.getElementById("emailForm").addEventListener("submit", submitEmailForm);
+async function submitEmailForm(e){
+  e.preventDefault(); $("#emailSubmit").disabled=true;
+  try{
+    if(!awaitingCode){
+      $("#emailNotice").textContent={ru:"Отправляем запрос…",en:"Sending request…",zh:"正在发送请求…"}[lang];
+      await emailSend();return;
+    }
+    const email=$("#mailAddress").value;
+    await api("/api/auth/confirm",{method:"POST",body:{purpose:emailPurpose,email,code:$("#mailCode").value,password:$("#mailPassword").value,full_name:$("#mailName").value}});
+    backToLogin(); $("#lg").value=email; $("#lerr").textContent=t("ready"); $("#pw").focus();
+  }catch(err){showEmailError(err);}
+  finally{$("#emailSubmit").disabled=false;}
+}
+async function doLogin(e){e.preventDefault();$("#lerr").textContent="";
+  const r=await fetch("/api/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({login:$("#lg").value,password:$("#pw").value})});
+  const d=await r.json();if(!r.ok){$("#lerr").textContent=d.detail;return;}
+  token=d.token;localStorage.setItem("token",token);start(d.user);}
+async function logout(silent){if(!silent)try{await api("/api/logout",{method:"POST"})}catch{}
+  token=null;me=null;localStorage.removeItem("token");$("#app").classList.add("hide");
+  if(!silent)history.replaceState(null,"",location.pathname+location.search);
+  syncPublicView();}
+function start(u){savedConfig='';me=u;$("#who").textContent=`${u.full_name} · ${t(u.role)}`;
+  document.querySelectorAll(".adm").forEach(e=>e.classList.toggle("hide",u.role!=="admin"));
+  $("#landing").classList.add("hide");$("#login").classList.add("hide");$("#app").classList.remove("hide");
+  const g=cfg.grafana_url||`${location.protocol}//${location.hostname}:3001`;
+  $("#graf").src=`${g}/d/pdm-main/pdm?orgId=1&kiosk&refresh=1s&theme=dark`;show("mon");}
+
+function show(id){tab=id;document.querySelectorAll("section").forEach(s=>s.classList.toggle("on",s.id===id));
+  document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.tab===id));refresh();}
+function refresh(){({mon:loadEq,inc:loadInc,wh:()=>{loadParts();loadCart()},ord:loadOrders,rep:()=>{},adm:loadAdmin})[tab]();}
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>show(b.dataset.tab));
+
+const classOpen=new Set()
+async function loadEq(){
+  const list=await api(`/api/equipment?q=${encodeURIComponent($("#eqq").value)}&sort=${$("#eqs").value}`);
+  $("#eqinfo").textContent=`${list.length} · ${t("st_alarm")}: ${list.filter(e=>e.status==="alarm").length}`;
+  $("#eqgrid").innerHTML=list.map(e=>{const l=e.latest,r=l?.risk,c=r>=(l?.risk_threshold??.5)?"var(--bad)":r>=(l?.risk_threshold??.5)*.8?"var(--warn)":"var(--ok)";
+    return `<div class="card ${e.status}"><div class="bar" style="margin:0;justify-content:space-between"><div class="t">#${e.id} ${esc(e.name)}</div>${tag(e.status)}</div>
+    <div class="d">${esc(e.description)} · ${t("class")} ${e.machine_type} · ${t("open_inc")}: ${e.open_incidents}</div>
+    ${l?`<div class="kv"><span>${t("air")}</span><b>${num(l.air_temp,1)}</b><span>${t("proc")}</span><b>${num(l.process_temp,1)}</b>
+    <span>${t("rpm")}</span><b>${num(l.rpm,0)}</b><span>${t("torque")}</span><b>${num(l.torque,1)}</b><span>${t("wear")}</span><b>${num(l.tool_wear,0)}</b>
+    <span>${t("risk")}</span><b style="color:${c}">${r==null?'—':(r*100).toFixed(1)+'%'}</b>
+    <span>${t('current_state')}</span><b>${!l.engineering?.running?t('stopped'):t('level_'+(l.level||'normal'))}</b>
+    ${l.engineering?`<span>${t('power')}</span><b>${num(l.engineering.power_kw)}</b>`:''}
+    <span>Модель</span><b>${mlName(l.production_model)}</b>
+    <span>Тип продукции</span><b>${esc(l.product_type)}</b>
+    <span>Порог тревоги</span><b>${(l.risk_threshold*100).toFixed(2)}%</b>
+    <span>Ответ модели</span><b>${l.prediction?t(l.prediction):'—'}</b></div>
+    ${l.probabilities?`<details ${classOpen.has(e.id)?"open":""} ontoggle="this.open?classOpen.add(${e.id}):classOpen.delete(${e.id})"><summary>Оценки классов</summary><div class="kv">${['OK','TWF','HDF','PWF','OSF','RNF'].map((k,i)=>`<span>${t(k)}</span><b>${(l.probabilities[i]*100).toFixed(1)}%</b>`).join('')}</div></details>`:''}
+    <div class="risk"><i style="width:${r*100}%;background:${c}"></i></div>
+    <div class="mute" style="font-size:11px;margin-top:8px">${t('last_reading')}: ${fmtT(l.time)}${Date.now()-new Date(l.time).getTime()>5000?` · <span style="color:var(--warn)">${t('stale')}</span>`:''}</div>`:`<div class="mute">${t("nodata")}</div>`}</div>`}).join("");}
+
+async function loadInc(){
+  const l=await api(`/api/incidents?status=${$("#incst").value}&order=${$("#incord").value}`);
+  $("#inctb").innerHTML=l.map(i=>`<tr><td>${i.id}</td><td>${fmtT(i.detected_at)}</td><td>${esc(i.equipment_name)}</td>
+  <td>${i.failure_type} · ${t(i.failure_type)}<div class="mute">${mlName(i.diagnostic_source)} · ${t('level_'+(i.severity==='warning'?'warning':'critical'))}${i.diagnostic_details?.missed?' · без предупреждения':''}</div></td><td class="n">${(i.risk*100).toFixed(1)}%</td><td>${tag(i.status,"inc")}</td><td>${esc(i.reviewer||"—")}</td>
+  <td style="white-space:nowrap">${i.status==="new"?`<button class="sm ok" onclick="ack(${i.id},'confirm')">${t("confirm")}</button> <button class="sm bad" onclick="ack(${i.id},'reject')">${t("reject")}</button> `:""}
+  ${i.status==="confirmed"?`<button class="sm" onclick="pickParts(${i.id})">${t("parts")} →</button> `:""}
+  <button class="sm" onclick="dl('/api/reports/incident/${i.id}.pdf','defect_act_${i.id}.pdf')">PDF</button></td></tr>`).join("");}
+async function ack(id,d){await api(`/api/incidents/${id}/ack`,{method:"POST",body:{decision:d}});loadInc();}
+let selectedIncident="";
+function pickParts(id){selectedIncident=String(id);show("wh");}
+
+async function loadParts(){
+  const l=await api(`/api/parts?q=${encodeURIComponent($("#pq").value)}`);
+  $("#ptb").innerHTML=l.map(p=>`<tr><td>${esc(p.sku)}</td><td>${esc(p.name)}</td><td class="mute">${esc(p.category)}</td><td class="n">${p.stock}</td>
+  <td class="n">${num(p.base_price)}</td><td style="white-space:nowrap"><input type="number" min="1" value="1" style="width:60px" id="q${p.id}">
+  <button class="sm" onclick="toCart(${p.id})">${t("to_cart")}</button>${me.role==="admin"?` <button class="sm bad" onclick="delPart(${p.id})">✕</button>`:""}</td></tr>`).join("");}
+async function toCart(id){await api("/api/cart",{method:"POST",body:{part_id:id,qty:+$("#q"+id).value||1}});toast(t("added"));loadCart();}
+async function setQty(id,input){
+  const q=Number(input.value);
+  if(!Number.isInteger(q)||q<1||q>1000){
+    input.value=input.dataset.qty;toast(t("cart_qty_error"));return;
+  }
+  input.disabled=true;
+  try{
+    await api("/api/cart",{method:"PUT",body:{part_id:id,qty:q}});
+    input.dataset.qty=String(q);
+    await loadCart();
+  }catch{input.value=input.dataset.qty;}
+  finally{input.disabled=false;}
+}
+async function rmCart(id){await api("/api/cart/"+id,{method:"DELETE"});loadCart();}
+async function loadCart(){
+  const c=await api("/api/cart?currency="+$("#cur").value);
+  $("#ctb").innerHTML=c.items.length?c.items.map(i=>`<tr><td>${esc(i.name)}</td><td><input type="number" min="1" max="1000" step="1" value="${i.qty}" data-qty="${i.qty}" style="width:60px" onchange="setQty(${i.part_id},this)"></td>
+  <td class="n">${num(i.base_price*i.qty)}</td><td><button class="sm" onclick="rmCart(${i.part_id})">✕</button></td></tr>`).join(""):`<tr><td colspan="4" class="mute">${t("empty")}</td></tr>`;
+  $("#ctot").innerHTML=`<span>${t("subtotal")}</span><b>${num(c.subtotal_byn)} BYN</b><span>${t("discount")} (${c.total_qty} ${t("qty").toLowerCase()})</span><b>${num(c.discount_pct,0)}%</b>
+  <span>${t("total")}, BYN</span><b>${num(c.total_byn)}</b><span>${t("total")}, ${c.currency} (1 ${c.currency} = ${num(c.rate_to_byn,4)} BYN)</span><b class="big">${num(c.total)} ${c.currency}</b>`;
+  const sel=$("#cinc"),keep=selectedIncident||sel.value,inc=await api("/api/incidents?status=confirmed");
+  sel.innerHTML=`<option value="">${t("no_incident")}</option>`+inc.map(i=>`<option value="${i.id}">#${i.id} · ${esc(i.equipment_name)} · ${i.failure_type}</option>`).join("");sel.value=keep;selectedIncident="";}
+async function checkout(){const inc=$("#cinc").value;
+  const r=await api("/api/orders",{method:"POST",body:{currency:$("#cur").value,incident_id:inc?+inc:null}});
+  toast(`${t("created")} ${r.number}`);loadParts();loadCart();}
+
+async function loadOrders(){
+  const l=await api("/api/orders");
+  $("#otb").innerHTML=l.map(o=>`<tr><td><b>${o.number}</b></td><td>${fmtT(o.created_at)}</td><td>${esc(o.equipment_name||"—")}</td><td>${esc(o.author)}</td>
+  <td class="n">${num(o.discount_pct,0)}%</td><td class="n">${num(o.total)} ${o.currency}<div class="mute" style="font-size:11px">${num(o.total_byn)} BYN</div></td>
+  <td>${["done","cancelled"].includes(o.status)?tag(o.status):`<select onchange="setOrd(${o.id},this.value)">${(o.status==="new"?["new","in_progress","cancelled"]:["in_progress","done","cancelled"]).map(s=>`<option value="${s}" ${s===o.status?"selected":""}>${t("st_"+s)}</option>`).join("")}</select>`}</td>
+  <td><button class="sm" onclick="dl('/api/reports/order/${o.id}.docx','work_permit_${o.number}.docx')">Word</button></td></tr>`).join("");}
+async function setOrd(id,s){await api(`/api/orders/${id}`,{method:"PATCH",body:{status:s}});loadOrders();}
+
+async function imp(url,inp){const f=inp.files[0];if(!f)return;const fd=new FormData();fd.append("file",f);
+  try{const r=await api(url,{method:"POST",body:fd});toast(`${t("imported")}: ${r.imported}`);}finally{inp.value="";}}
+
+async function loadAdmin(){
+  await loadInventory();
+  loadSimulator();
+  const [us,eq,rt,au]=await Promise.all([api("/api/users"),api("/api/equipment"),api("/api/currencies"),api("/api/audit?limit=150")]);
+  $("#utb").innerHTML=us.map(u=>`<tr><td>${u.id}</td><td>${esc(u.login)}</td><td>${esc(u.full_name)}</td><td>${t(u.role)}</td><td>${u.is_active?t("yes"):t("no")}</td>
+  <td><button onclick="editUser(${u.id})">${t("profile")}</button> ${u.id===me.id?"":u.is_active?`<button class="sm bad" onclick="blockU(${u.id})">${t("block")}</button>`:`<button class="sm ok" onclick="unblockU(${u.id})">${t("unblock")}</button>`}</td></tr>`).join("");
+  $("#aetb").innerHTML=eq.map(e=>`<tr><td>${e.id}</td><td>${esc(e.name)}</td><td>${e.machine_type}</td><td class="mute">${esc(e.description)}</td>
+  <td class="admin-actions"><button class="sm" onclick="editEqById(${e.id})">${t("edit")}</button> <button class="sm bad" onclick="delEq(${e.id})">${t("del")}</button></td></tr>`).join("");
+  $("#rtb").innerHTML=rt.map(r=>`<tr><td><b>${r.code}</b></td><td>${r.code==="BYN"?"1":`<input id="r${r.code}" value="${r.rate_to_byn}" style="width:100px">`}</td>
+  <td class="mute">${fmtT(r.updated_at)}</td><td>${r.code==="BYN"?"":`<button class="sm" onclick="setRate('${r.code}')">${t("save")}</button>`}</td></tr>`).join("");
+  $("#atb").innerHTML=au.map(a=>`<tr><td style="white-space:nowrap">${fmtT(a.time)}</td><td>${esc(a.login||"—")}</td><td>${a.action} · ${a.table_name}</td>
+  <td class="mute" style="font-size:11px;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(a.details)}">${esc(a.details)}</td></tr>`).join("");}
+const formObj=f=>Object.fromEntries(new FormData(f));
+let savedConfig=''
+function updateTargetOptions(){
+  const forest=$('#algorithm').value==='RF'
+  const target=$('#sensitivity')
+  if(forest && target.value==='95')target.value='90'
+  $('#target95').disabled=forest
+  $('#target95').style.color=forest?'#888':''
+  $('#rfLimit').hidden=!forest
+}
+$('#algorithm').addEventListener('change',updateTargetOptions)
+async function loadSimulator(){
+  if(me?.role!=='admin')return
+  const data=await api('/api/simulator')
+  $('#simulator-panel').classList.toggle('hide',!data.enabled)
+  const key=JSON.stringify(data.config)
+  if(savedConfig!==key){
+    $('#algorithm').value=data.config.model
+    $('#sensitivity').value=data.config.target
+    updateTargetOptions()
+    savedConfig=key
+  }
+  const busy=data.machines.some(m=>m.last_id&&!m.finished_at)
+  $('#applyConfig').disabled=busy
+  $('#activeModel').textContent=mlName(data.config.model)+' · '+data.config.target+'%'+(busy?' · Смена после завершения сценария':'')
+  const tbody=$('#simtb')
+  for(const m of data.machines){
+    let tr=$('#unit'+m.id)
+    if(!tr){
+      tr=document.createElement('tr')
+      tr.id='unit'+m.id
+      tr.innerHTML='<td></td><td></td><td><select><option value="random">Случайный сценарий</option><option value="temporary">Временное отклонение</option><option value="failure">Развитие неисправности</option></select></td><td><button class="pri">Запустить сценарий</button> <button>Повторить последний</button></td>'
+      tbody.append(tr)
+      const [launch,replay]=tr.querySelectorAll('button')
+      launch.onclick=()=>runScenario(m.id,tr.querySelector('select').value,tr)
+      replay.onclick=()=>runScenario(m.id,'repeat',tr)
+    }
+    tr.cells[0].textContent='#'+m.id+' '+m.name
+    tr.cells[1].textContent=!m.online?'Нет связи':t('st_'+m.status)+(m.last_id&&!m.finished_at?' · '+Math.max(m.step,0)+' / 120 с':'')
+    const [launch,replay]=tr.querySelectorAll('button')
+    launch.disabled=!m.can_start
+    replay.disabled=!m.can_start||!m.last_id
+    tr.querySelector('select').disabled=!m.can_start
+  }
+  const outcomes={stopped:'Аварийная остановка',recovered:'Нормализация',service:'На ТО'}
+  $('#runHistory').innerHTML=data.runs.map(r=>`<tr><td>#${r.id}${r.replay_of?' ↻ #'+r.replay_of:''}</td><td>№ ${r.equipment_id}</td><td>${mlName(r.model)} · ${r.target}%</td><td>${r.scenario==='temporary'?'Отклонение':t(r.failure_type)}</td><td>${r.warning_step==null?'—':r.warning_step+' с · '+t(r.predicted==='OK'?'UNKNOWN':r.predicted)}</td><td>${outcomes[r.outcome]||'Выполняется'}</td></tr>`).join('')
+}
+async function runScenario(id,scenario,tr){
+  tr.querySelectorAll('button').forEach(b=>b.disabled=true)
+  try{await api('/api/simulator/'+id+'/start',{method:'POST',body:{scenario}});toast('Сценарий запущен')}
+  finally{await loadSimulator()}
+}
+async function applyConfig(){
+  await api('/api/simulator/config',{method:'POST',body:{model:$('#algorithm').value,target:Number($('#sensitivity').value)}})
+  await loadSimulator()
+  toast('Настройки сохранены')
+}
+async function addUser(e){e.preventDefault();await api("/api/users",{method:"POST",body:formObj(e.target)});e.target.reset();loadAdmin();}
+async function editUser(id){
+  const users=await api("/api/users"),u=users.find(user=>user.id===id);
+  const name=prompt(t("profile")+" #"+id+" · "+u.login+" · "+t(u.role)+" · "+fmtT(u.created_at)+"\n"+t("fio"),u.full_name);
+  if(!name)return;
+  const email=prompt("Email",u.email||""); if(email===null)return;
+  await api("/api/users/"+id,{method:"PUT",body:{full_name:name,email:email||undefined}});loadAdmin();
+}
+async function blockU(id){await api("/api/users/"+id,{method:"DELETE"});loadAdmin();}
+async function unblockU(id){await api("/api/users/"+id,{method:"PUT",body:{is_active:true}});loadAdmin();}
+async function addEq(e){e.preventDefault();await api("/api/equipment",{method:"POST",body:formObj(e.target)});e.target.reset();loadAdmin();}
+async function editEqById(id){const e=await api("/api/equipment/"+id);const n=prompt(t("name"),e.name);if(n==null)return;const d=prompt(t("descr"),e.description);if(d==null)return;
+  await api("/api/equipment/"+e.id,{method:"PUT",body:{name:n,machine_type:e.machine_type,description:d}});loadAdmin();}
+async function delEq(id){if(!confirm(t("sure")))return;await api("/api/equipment/"+id,{method:"DELETE"});loadAdmin();}
+async function setRate(c){await api("/api/currencies/"+c,{method:"PUT",body:{rate_to_byn:$("#r"+c).value}});loadAdmin();}
+let inventory=[], activePart=null;
+async function loadInventory(){
+  inventory=await api("/api/parts");
+  $("#inventoryRows").innerHTML=inventory.map(p=>`<tr>
+    <td><b>${esc(p.name)}</b><small>${esc(p.sku)}</small></td><td>${esc(p.category)}</td>
+    <td class="n">${p.stock}</td><td class="n">${num(p.base_price)}</td>
+    <td><button class="sm" onclick="openPart(${p.id})">${t("edit")}</button>
+    <button class="sm ok" onclick="openPart(${p.id},true)">+ ${t("restock")}</button>
+    <button class="sm bad" onclick="removeInventoryPart(${p.id})">${t("del")}</button></td></tr>`).join("")
+    || `<tr><td colspan="5" class="mute">${t("empty")}</td></tr>`;
+}
+async function removeInventoryPart(id){
+  const p=inventory.find(item=>item.id===id);
+  if(!confirm(t("del")+" «"+p.name+"» ("+p.sku+")?"))return;
+  await api("/api/parts/"+id,{method:"DELETE"});
+  await loadAdmin();
+}
+function openPart(id,receipt=false){
+  const form=$("#partForm"), p=inventory.find(item=>item.id===id);
+  activePart=p;
+  form.reset();
+  $("#partError").textContent="";
+  $("#partFields").hidden=$("#partFields").disabled=receipt;
+  $("#receiptFields").hidden=$("#receiptFields").disabled=!receipt;
+  $("#partTitle").textContent=t(receipt?"restock":p?"edit":"newPart");
+  form.querySelector('[type=submit]').textContent=t(receipt?"restock":"save");
+  if(receipt){
+    $("#partSummary").textContent=p.name+" · "+p.sku+" · "+t("stock")+": "+p.stock;
+    const qty=form.elements.qty;
+    qty.max=2147483647-p.stock;
+    qty.oninput=()=>$("#partTotal").textContent=qty.validity.valid?t("afterReceipt")+": "+(p.stock+Number(qty.value)):"";
+    qty.oninput();
+  }else{
+    for(const key of ["sku","name","category","stock","base_price"])
+      form.elements.namedItem(key).value=p?.[key]??(key==="stock"?0:"");
+  }
+  $("#partDialog").showModal();
+}
+async function savePart(e){
+  e.preventDefault();
+  const form=e.target, btn=form.querySelector('[type=submit]'), p=activePart;
+  if(btn.disabled)return;
+  const receipt=$("#partFields").disabled;
+  const body=receipt?{qty:Number(form.elements.qty.value)}:formObj(form);
+  if(!receipt){body.sku=body.sku.trim();body.name=body.name.trim();}
+  const path=receipt?p.id+"/restock":p?p.id+"?expected_stock="+p.stock:"new";
+  btn.disabled=true;
+  try{
+    await api("/api/parts/"+path,{method:p&&!receipt?"PUT":"POST",body});
+    $("#partDialog").close();
+    toast("OK");
+  }catch(err){
+    $("#partError").textContent=err.message;
+  }finally{
+    btn.disabled=false;
+    await loadAdmin();
+  }
+}
+async function delPart(id){if(!confirm(t("sure")))return;await api("/api/parts/"+id,{method:"DELETE"});loadParts();}
+
+setInterval(()=>{if(me&&(tab==="mon"||tab==="inc"))refresh();else if(me?.role==='admin'&&tab==='adm')loadSimulator();},2000);
+setLang(lang);syncPublicView();
+(async()=>{cfg=await fetch("/api/config").then(r=>r.json()).catch(()=>({}));
+  if(token){try{const u=await api("/api/me");start(u);}catch{logout(true);}}})();
+</script>
+</body>
+</html>

@@ -1,0 +1,576 @@
+{
+  "uid": "pdm-main",
+  "title": "AI4I · Диагностика оборудования",
+  "tags": [
+    "pdm"
+  ],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 6,
+  "refresh": "5s",
+  "time": {
+    "from": "now-15m",
+    "to": "now"
+  },
+  "timepicker": {
+    "refresh_intervals": [
+      "1s",
+      "5s",
+      "10s",
+      "30s",
+      "1m"
+    ]
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "equipment",
+        "label": "Станок",
+        "type": "query",
+        "datasource": {
+          "type": "grafana-postgresql-datasource",
+          "uid": "pdm-db"
+        },
+        "query": "SELECT id AS __value, name AS __text FROM equipment ORDER BY id",
+        "definition": "SELECT id AS __value, name AS __text FROM equipment ORDER BY id",
+        "multi": true,
+        "includeAll": true,
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "refresh": 2
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 12,
+      "type": "text",
+      "title": "Как читать демонстрацию",
+      "gridPos": {
+        "h": 3,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "**AI4I · Диагностика текущего состояния** — 0 норма, 1 предупреждение, 2 остановка. Риск и порог на графике относятся к выбранной модели. Данные стенда имитируются."
+      }
+    },
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Температура процесса, K",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "pdm-db"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 3
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "kelvin",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "pdm-db"
+          },
+          "format": "time_series",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT time_bucket_gapfill('$__interval'::interval, t.time) AS time, e.name || ' [#' || e.id || ']' AS metric, AVG(t.process_temp) AS value FROM telemetry t JOIN equipment e ON e.id = t.equipment_id WHERE $__timeFilter(t.time) AND t.equipment_id IN ($equipment) GROUP BY 1, 2 ORDER BY 1"
+        }
+      ],
+      "description": ""
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Частота вращения шпинделя, об/мин",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "pdm-db"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 3
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "rotrpm",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "pdm-db"
+          },
+          "format": "time_series",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT time_bucket_gapfill('$__interval'::interval, t.time) AS time, e.name || ' [#' || e.id || ']' AS metric, AVG(t.rpm) AS value FROM telemetry t JOIN equipment e ON e.id = t.equipment_id WHERE $__timeFilter(t.time) AND t.equipment_id IN ($equipment) GROUP BY 1, 2 ORDER BY 1"
+        }
+      ],
+      "description": ""
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Крутящий момент, Н·м",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "pdm-db"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 11
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix:Н·м",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "pdm-db"
+          },
+          "format": "time_series",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT time_bucket_gapfill('$__interval'::interval, t.time) AS time, e.name || ' [#' || e.id || ']' AS metric, AVG(t.torque) AS value FROM telemetry t JOIN equipment e ON e.id = t.equipment_id WHERE $__timeFilter(t.time) AND t.equipment_id IN ($equipment) GROUP BY 1, 2 ORDER BY 1"
+        }
+      ],
+      "description": ""
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Наработка текущего инструмента, мин",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "pdm-db"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 11
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix:мин",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "pdm-db"
+          },
+          "format": "time_series",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT time_bucket_gapfill('$__interval'::interval, t.time) AS time, e.name || ' [#' || e.id || ']' AS metric, AVG(t.tool_wear) AS value FROM telemetry t JOIN equipment e ON e.id = t.equipment_id WHERE $__timeFilter(t.time) AND t.equipment_id IN ($equipment) GROUP BY 1, 2 ORDER BY 1"
+        }
+      ],
+      "description": ""
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Температура воздуха, K",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "pdm-db"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 19
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "kelvin",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "pdm-db"
+          },
+          "format": "time_series",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT time_bucket_gapfill('$__interval'::interval, t.time) AS time, e.name || ' [#' || e.id || ']' AS metric, AVG(t.air_temp) AS value FROM telemetry t JOIN equipment e ON e.id = t.equipment_id WHERE $__timeFilter(t.time) AND t.equipment_id IN ($equipment) GROUP BY 1, 2 ORDER BY 1"
+        }
+      ],
+      "description": ""
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Риск отказа и порог для каждого станка",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "pdm-db"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 19
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0,
+          "max": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "pdm-db"
+          },
+          "format": "time_series",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT time_bucket_gapfill('$__interval'::interval, t.time) AS time, e.name || ' [#' || e.id || ']' || ' риск' AS metric, MAX(t.failure_prob) AS value FROM telemetry t JOIN equipment e ON e.id = t.equipment_id WHERE $__timeFilter(t.time) AND t.equipment_id IN ($equipment) GROUP BY 1, 2 ORDER BY 1"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "pdm-db"
+          },
+          "format": "time_series",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT time_bucket_gapfill('$__interval'::interval, t.time) AS time, e.name || ' [#' || e.id || ']' || ' порог' AS metric, MAX(t.risk_threshold) AS value FROM telemetry t JOIN equipment e ON e.id = t.equipment_id WHERE $__timeFilter(t.time) AND t.equipment_id IN ($equipment) GROUP BY 1, 2 ORDER BY 1"
+        }
+      ],
+      "description": ""
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Мощность привода, кВт",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "pdm-db"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 27
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "kwatt",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "decimals": 2,
+          "min": 0,
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "pdm-db"
+          },
+          "format": "time_series",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT time_bucket_gapfill('$__interval'::interval,t.time) AS time, e.name || ' [#' || e.id || ']' AS metric, MAX(t.torque*t.rpm*2*PI()/60000) AS value FROM telemetry t JOIN equipment e ON e.id=t.equipment_id WHERE $__timeFilter(t.time) AND t.equipment_id IN ($equipment) GROUP BY 1,2 ORDER BY 1"
+        }
+      ],
+      "description": ""
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "Состояние по измерениям",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "pdm-db"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 27
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": false,
+            "lineInterpolation": "stepAfter"
+          },
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "min": 0,
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "pdm-db"
+          },
+          "format": "time_series",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT time_bucket_gapfill('$__interval'::interval,t.time) AS time, e.name || ' [#' || e.id || ']' AS metric, MAX(CASE t.diagnostic_level WHEN 'warning' THEN 1 WHEN 'critical' THEN 2 ELSE 0 END) AS value FROM telemetry t JOIN equipment e ON e.id=t.equipment_id WHERE $__timeFilter(t.time) AND t.equipment_id IN ($equipment) GROUP BY 1,2 ORDER BY 1"
+        }
+      ],
+      "description": ""
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "Режим оборудования",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "pdm-db"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 35
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": false,
+            "lineInterpolation": "stepAfter"
+          },
+          "decimals": 0,
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Остановлен"
+                },
+                "1": {
+                  "text": "Работа"
+                },
+                "-1": {
+                  "text": "На ТО"
+                }
+              }
+            }
+          ],
+          "min": -1,
+          "max": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "pdm-db"
+          },
+          "format": "time_series",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT time_bucket_gapfill('$__interval'::interval,t.time) AS time, e.name || ' [#' || e.id || ']' AS metric, last(CASE t.operating_state WHEN 'maintenance' THEN -1 WHEN 'stopped' THEN 0 ELSE 1 END,t.time) AS value FROM telemetry t JOIN equipment e ON e.id=t.equipment_id WHERE $__timeFilter(t.time) AND t.equipment_id IN ($equipment) GROUP BY 1,2 ORDER BY 1"
+        }
+      ],
+      "description": ""
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+.idea/
+.vscode/
+.venv/
+__pycache__/
+*.py[cod]
+.env
+.env.*
+gmail/
+simulator.key
+python.local
+*.docx
+*.pdf
+~$*
+*.log
+Разбор кода.md

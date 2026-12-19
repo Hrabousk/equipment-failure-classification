@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Диагностика оборудования · AI4I 2020</title>
+<style>
+*{box-sizing:border-box}
+body{background:#f4f4f1;color:#212932;margin:0;font:15px/1.45 "Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1160px;margin:auto;padding:28px 24px}
+header,nav,.controls,.title{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header,.title{justify-content:space-between}
+h1,h2,p{margin:0}h1{font: bold 30px Georgia,serif}h2{font-size:18px}
+p,small{color:#53616c;font-size:14px}
+nav{border-bottom:1px solid #9aa8b2;margin-top:20px;gap:0}
+button,select{font:inherit;background:white;color:inherit;padding:6px 12px;border:1px solid #aeb9c0;border-radius:3px;cursor:pointer}
+button:hover{background:#e2ebf1}
+nav button{border:0;background:none;padding:10px 16px;border-radius:0}
+nav .active{color:#174e75;box-shadow:inset 0 -3px #175780;font-weight:600}
+.controls{margin:20px 0;gap:7px}
+label{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.controls label{margin-left:auto}
+#play{background:#20577b;color:white;border-color:#20577b;min-width:108px}
+#play:hover{background:#153c57}
+.title{margin:18px 0 10px}
+#reading{border-left:4px solid #245d84;padding:14px 18px;background:white}
+#reading .title{margin:0 0 12px}
+dl{margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:10px}
+dt{font-size:13px;color:#586473}dd{margin:1px 0;font-size:18px}
+.wrap{overflow:auto;border:1px solid #cbd2d6;background:white}
+table{width:100%;border-collapse:collapse;white-space:nowrap}
+th,td{padding:8px 12px;text-align:right;border-bottom:1px solid #e0e4e5}
+th{font-weight:600;background:#e7ebed;color:#384651;font-size:14px}
+td:first-child,th:first-child{text-align:left;position:sticky;left:0}
+td:first-child{background:white}
+tr:last-child td{border:0}
+tbody tr:hover td{background-color:#f0f6fa}
+tr.group td{border-top:2px solid #aebbc3}
+.hit{color:#165838;background:#e6f4eb;font-weight:600}
+.miss{color:#953b21;background:#fceee7;font-weight:600}
+.risk{background:linear-gradient(to right,#cee2f2 var(--fill),transparent var(--fill));font-weight:600}
+p{margin:10px 0 18px}
+#scores{font-size:14px}#scores :is(td,th){padding:9px 8px}
+#matrix{max-width:800px}
+@media(max-width:720px){main{padding:16px 10px}h1{font-size:24px}.controls label{margin:6px 0}td,th{padding:7px}nav button{padding:8px}#reading{padding:10px}}
+</style>
+<main>
+<header><h1>Диагностика оборудования</h1></header>
+<nav><button class="active">Просмотр замеров</button><button>Итоги сравнения</button></nav>
+<section>
+<div class="controls">
+<button id="play">Пуск</button><button id="prev">← Назад</button><button id="next">Вперёд →</button>
+<span id="counter"></span>
+<label>По разметке <select id="pick"></select></label>
+</div>
+<div id="reading"></div>
+<div class="title"><h2>Ответы моделей</h2><small>Зелёный — верный класс, красный — ошибка</small></div>
+<div class="wrap" id="answers"></div>
+<p id="alarm"></p>
+<p>«Риск» — сумма оценок пяти видов отказа. «Ответ» — самый вероятный из шести классов. Тревога возникает, когда риск достигает порога модели. При этом самым вероятным классом может оставаться норма.</p>
+<details><summary>Обозначения и признаки</summary>
+<p id="codes"></p><p>Базовые признаки — тип продукции, температуры воздуха и процесса, обороты, момент и износ. Расширенные дополнительно включают мощность, разность температур и произведение момента на износ. Инженерные также учитывают произведение разности температур на обороты, квадрат мощности, нагрузку по типу продукции и отношение износа к моменту с добавлением единицы в знаменатель.</p>
+<p>«С границами» — к инженерным признакам добавлены индикаторы низких и высоких значений. Границы выбраны только по обучающим строкам. Их используют двухэтапная MLP, контрольный лес и лес с подбором параметров. Для строки «Random Forest · Подбор» выбирается лучшая из 12 конфигураций по F1-macro на внутренней выборке.</p>
+<p>CE — перекрёстная энтропия. Взвешенная CE увеличивает вклад редких классов. Focal Loss использует те же веса и уменьшает вклад лёгких примеров.</p></details>
+</section>
+<section hidden>
+<div class="title"><h2>Средние показатели по пяти частям</h2></div>
+<div class="wrap" id="scores"></div>
+<p>Полнота отказов рассчитана при пороге риска 50%. ROC-AUC усреднён по шести классам. Для ошибки Brier и времени отклика меньшее значение лучше. Время — медиана обработки одного подготовленного замера на CPU.</p>
+<div class="title"><h2>Обнаружение отказов</h2><small>324 отказа и 9 643 исправных состояния</small></div>
+<label>Режим тревоги <select id="mode"><option value="0">Фиксированный порог 50%</option>
+<option value="1">Целевая полнота 70%</option><option value="2" selected>Целевая полнота 80%</option>
+<option value="3">Целевая полнота 90%</option><option value="4">Целевая полнота 95%</option></select></label>
+<div class="wrap" id="alarms"></div>
+<p>Порог подбирается отдельно для каждой модели на внутренней выборке. Фактическая полнота может отличаться от целевой. Режим также действует на вкладке замеров. Здесь показан результат на отложенных записях. Точность тревог — доля срабатываний, совпавших с отказами по разметке.</p>
+<details><summary>Настроенная MLP · параметры и пороги до и после калибровки</summary>
+<div class="wrap" id="cuts"></div>
+<p>Калибровка корректирует общий риск отказа и сохраняет соотношение оценок пяти типов. Она меняет шкалу риска. При соответствующем пересчёте порога набор тревог остаётся прежним.</p></details>
+<div class="title"><h2>Матрица ошибок</h2><select aria-label="Вариант модели" id="choice"></select></div>
+<div class="wrap" id="byClass"></div>
+<p id="four"></p>
+<div class="wrap" id="matrix"></div>
+<p>Строка — класс в данных, столбец — ответ модели. На диагонали указано число правильных ответов.</p>
+</section>
+</main>
+<script src="results.js"></script>
+<script>
+const $ = id => document.getElementById(id)
+const {classes, samples, y, results} = report
+const names = ['Норма','Износ инструмента','Нарушение теплоотвода','Мощность вне пределов','Перегрузка','Случайный отказ']
+const variants = results.map(result=>({
+  name:result.row['Модель'].replace('Weighted CE','Взвешенная CE').replace('· Focal','· Focal Loss'),
+  inputs:result.row['Признаки'], values:result.values, result
+})).sort((a,b)=>results.findIndex(r=>r.row['Модель']===a.result.row['Модель'])-
+                results.findIndex(r=>r.row['Модель']===b.result.row['Модель']))
+const tuned=variants.find(v=>v.name==='MLP · Настройка')
+const calibrated=variants.find(v=>v.name==='MLP · Калибровка')
+const cascade=variants.find(v=>v.name==='MLP · Два этапа')
+function limit(v,i){return v.result.cuts[report.folds[i]][Number($('mode').value)]}
+const format = n => n.toLocaleString('ru-RU')
+const percent = v => v>0 && v<.0005 ? '&lt;0,05%' : (v*100).toFixed(1).replace('.',',')+'%'
+const option = (name,i)=>'<option value="'+i+'">'+name+'</option>'
+const table = (heads,rows,paired=false)=>'<table><thead><tr>'+heads.map(h=>'<th>'+h+'</th>').join('')+
+  '</tr></thead><tbody>'+rows.map((r,i)=>'<tr class="'+(paired&&i>0&&(i<13?i%3===0:i===14)?'group':'')+'">'+r.join('')+'</tr>').join('')+'</tbody></table>'
+const td = (value,style='')=>'<td class="'+style+'">'+value+'</td>'
+const all = y.map((_,i)=>i)
+let subset=all, cursor=0, timer
+$('pick').innerHTML=option('Все типы',-1)+names.map(option).join('')
+$('codes').textContent=classes.map((c,i)=>c+' — '+names[i].toLowerCase()).join('. ')+'.'
+
+function show(){
+  const i=subset[cursor]
+  const [id,type,air,temp,rpm,torque,wear]=samples[i]
+  $('counter').textContent=format(cursor+1)+' из '+format(subset.length)
+  const fields={'Тип продукции':type,'Воздух, К':air,'Процесс, К':temp,'Обороты, об/мин':rpm,
+                'Момент, Н·м':torque,'Износ, мин':wear,'Мощность, кВт':+(rpm*torque*Math.PI/30000).toFixed(2)}
+  $('reading').innerHTML='<div class="title"><h2>Замер № '+id+'</h2><b>По разметке — '+names[y[i]]+' ('+classes[y[i]]+')</b></div><dl>'+
+    Object.entries(fields).map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+format(v)+'</dd></div>').join('')+'</dl>'
+  const rows=variants.map(v=>{
+    const p=v.values[i], answer=p.indexOf(Math.max(...p)), risk=1-p[0]
+    return [td(v.name),td(v.inputs),td(risk>=limit(v,i)?'Да':'—'),td(classes[answer],answer===y[i]?'hit':'miss'),
+      '<td class="risk" style="--fill:'+risk*100+'%">'+percent(risk)+'</td>',
+      ...p.map((n,j)=>td(j===answer?'<b>'+percent(n)+'</b>':percent(n)))]
+  })
+  $('answers').innerHTML=table(['Модель','Признаки','Тревога','Ответ','Риск','Норма',...classes.slice(1)],rows,true)
+  const p=cascade.values[i], risk=1-p[0], cutoff=limit(cascade,i)
+  const top=Math.max(...p.slice(1)), fault=p.slice(1).indexOf(top)+1
+  const detail=risk>1e-9 ? names[fault]+' ('+decimal(top/risk)+')' : 'оценка недоступна'
+  $('alarm').textContent='Двухэтапная MLP. Риск отказа '+decimal(risk)+' при пороге '+decimal(cutoff)+
+    (risk>=cutoff?' — тревога. Наиболее вероятная причина среди отказов — '+detail+
+      '. В таблице показаны итоговые оценки с учётом риска.':' — без тревоги.')
+
+}
+function stop(){clearInterval(timer);timer=null;$('play').textContent='Пуск'}
+function move(delta){cursor=(cursor+delta+subset.length)%subset.length;show()}
+$('pick').onchange=()=>{
+  stop()
+  const c=Number($('pick').value)
+  subset=c===-1?all:all.filter(i=>y[i]===c)
+  cursor=0
+  show()
+}
+$('prev').onclick=()=>{stop();move(-1)}
+$('next').onclick=()=>{stop();move(1)}
+$('play').onclick=()=>{
+  if(timer)return stop()
+  $('play').textContent='Пауза'
+  timer=setInterval(()=>move(1),1000)
+}
+document.querySelectorAll('nav button').forEach((b,i)=>b.onclick=()=>{
+  stop()
+  document.querySelectorAll('section').forEach((s,j)=>s.hidden=i!==j)
+  document.querySelectorAll('nav button').forEach(c=>c.classList.toggle('active',c===b))
+})
+const metrics=['F1 macro','ROC-AUC OvR','Accuracy','Recall отказов','AP отказов','Brier','мс']
+$('scores').innerHTML=table(['Модель','Признаки','F1-macro','ROC-AUC','Accuracy','Полнота отказов','AP отказов','Brier','Время, мс'],
+  variants.map(v=>[td(v.name),td(v.inputs),...metrics.map(k=>td(v.result.row[k].toFixed(4).replace('.',',')))]),true)
+$('choice').innerHTML=variants.map((v,i)=>option(v.name+' · '+v.inputs,i)).join('')
+$('choice').value=String(variants.length-1)
+const decimal=v=>(100*v).toFixed(2).replace('.',',')+'%'
+function updateAlarms(){
+  const count=y.filter(Boolean).length
+  const rows=variants.map(v=>{
+    let tp=0, fp=0
+    v.values.forEach((p,i)=>{
+      if(1-p[0]>=limit(v,i)){if(y[i]) tp++; else fp++}
+    })
+    const limits=v.result.cuts.map(row=>row[Number($('mode').value)])
+    const low=decimal(Math.min(...limits)), high=decimal(Math.max(...limits))
+    return [v.name,v.inputs,low===high?low:low+' – '+high,tp,count-tp,fp,decimal(tp/count),
+            tp+fp?decimal(tp/(tp+fp)):'—'].map(x=>td(x))
+  })
+  $('alarms').innerHTML=table(['Модель','Признаки','Пороги','Найдено','Пропущено','Ложные тревоги','Полнота','Точность тревог'],rows,true)
+  const j=Number($('mode').value)
+  $('cuts').innerHTML=table(['Часть','Скрытые слои','Dropout','Шаг AdamW','Степень веса','γ','Эпоха','Порог до','После'],
+    report.params.map((c,i)=>[i+1,c.width+' → '+c.width/2,c.dropout,c.lr,c.exponent,c.gamma,c.epoch,
+      decimal(tuned.result.cuts[i][j]),decimal(calibrated.result.cuts[i][j])].map(x=>td(x))))
+}
+$('mode').onchange=()=>{updateAlarms();show()}
+updateAlarms()
+function matrix(){
+  const m=variants[$('choice').value].result.matrix
+  const rows=m.map((r,i)=>{
+    const tp=r[i], actual=r.reduce((a,b)=>a+b), predicted=m.reduce((a,b)=>a+b[i],0)
+    return [classes[i]+' · '+names[i],actual,tp,predicted?decimal(tp/predicted):'—',
+            decimal(tp/actual),(2*tp/(actual+predicted)).toFixed(3)].map(x=>td(x))
+  })
+  $('byClass').innerHTML=table(['Класс','Примеров','Верно','Точность','Полнота','F1'],rows)
+  const score=variants[$('choice').value].result.row['F1 OK/HDF/PWF/OSF']
+  $('four').textContent='Дополнительный F1-macro для OK, HDF, PWF и OSF — '+score.toFixed(3)+
+    '. Расчёт по всем замерам, включая ошибки на TWF и RNF. Основной показатель в верхней таблице учитывает все шесть классов.'
+  $('matrix').innerHTML=table(['Факт / ответ',...classes],m.map((r,i)=>[td(classes[i]),...r.map((v,j)=>td(v,i===j?'hit':''))]))
+}
+$('choice').onchange=matrix
+show()
+matrix()
+</script>
+</html>
